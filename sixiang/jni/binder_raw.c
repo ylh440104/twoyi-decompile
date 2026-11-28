@@ -17,7 +17,6 @@
 #include <jni.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <dirent.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -102,42 +101,10 @@ static uint8_t g_rbuf[128 * 1024];
 static int ensure_open(void)
 {
     if (g_fd >= 0) return 0;
-    /* Prefer the binder fd libbinder already opened and mmap'd for this
-     * process: our own second connection gets every real method rejected with
-     * BAD_TYPE before the code is even looked at, which points at the calling
-     * context rather than at the parcel. */
-    int fd = -1;
-    DIR *d = opendir("/proc/self/fd");
-    if (d != NULL) {
-        struct dirent *e;
-        char path[64];
-        char link[256];
-        while ((e = readdir(d)) != NULL) {
-            if (e->d_name[0] == '.') continue;
-            snprintf(path, sizeof path, "/proc/self/fd/%s", e->d_name);
-            ssize_t n = readlink(path, link, sizeof link - 1);
-            if (n <= 0) continue;
-            link[n] = 0;
-            if (strstr(link, "/dev/binder") != NULL) {
-                int cand = atoi(e->d_name);
-                if (cand > 2) {
-                    fd = dup(cand);
-                    if (fd >= 0) {
-                        fprintf(stderr, "sixiang_binder: reusing libbinder fd %d\n",
-                                cand);
-                        break;
-                    }
-                }
-            }
-        }
-        closedir(d);
-    }
+    int fd = open("/dev/binder", O_RDWR | O_CLOEXEC);
     if (fd < 0) {
-        fd = open("/dev/binder", O_RDWR | O_CLOEXEC);
-        if (fd < 0) {
-            fprintf(stderr, "sixiang_binder: open /dev/binder: %s\n", strerror(errno));
-            return -1000 - errno;
-        }
+        fprintf(stderr, "sixiang_binder: open /dev/binder: %s\n", strerror(errno));
+        return -1000 - errno;
     }
     struct binder_version_probe v;
     v.protocol_version = 0;
@@ -156,10 +123,10 @@ static int ensure_open(void)
     void *map = mmap(NULL, 1024 * 1024, PROT_READ,
                      MAP_PRIVATE | MAP_NORESERVE, fd, 0);
     if (map == MAP_FAILED) {
-        /* An fd borrowed from libbinder is already mapped for this process, so
-         * a second mmap is not fatal. */
-        fprintf(stderr, "sixiang_binder: mmap /dev/binder: %s (continuing)\n",
-                strerror(errno));
+        fprintf(stderr, "sixiang_binder: mmap /dev/binder: %s\n", strerror(errno));
+        int e = -3000 - errno;
+        close(fd);
+        return e;
     }
     fprintf(stderr, "sixiang_binder: raw fd=%d protocol=%d map=%p\n", fd,
             v.protocol_version, map);
