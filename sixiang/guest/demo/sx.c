@@ -657,6 +657,7 @@ static int g_binder_fd = -1;
 
 static int g_focus = -1;             /* focused window index */
 static int g_drag_win = -1;          /* window being dragged, if any */
+static int g_touch_win = -1;         /* window receiving a body gesture */
 static int g_drag_dx, g_drag_dy;     /* finger offset inside that window */
 static int g_desk;                   /* 1 = windows rolled up, desktop visible */
 static int g_tile = -1;              /* highlighted tile (recents) */
@@ -1431,13 +1432,26 @@ static void input_drag(int phase, int x, int y)
         int i = win_at(x, y);
         if (i < 0 || !g_cl[i].used) return;
         struct client *w = &g_cl[i];
-        if (y >= w->y) return;                   /* not on the title bar */
+        if (y >= w->y) {
+            /* Inside the window body: this is a gesture for the window, not a
+             * window move. Forward it so a client can scroll / drag content. */
+            win_focus(i);
+            g_touch_win = i;
+            wline(w->fd, "input 0 %d %d\n", x - w->x, y - w->y);
+            return;
+        }
         win_focus(i);
         g_drag_win = i;
         g_drag_dx = x - w->x;
         g_drag_dy = y - w->y;
         logf_("wms", "drag start window %d '%s'", i, w->title);
     } else if (phase == 1) {
+        if (g_touch_win >= 0) {
+            if (g_cl[g_touch_win].used)
+                wline(g_cl[g_touch_win].fd, "input 1 %d %d\n",
+                      x - g_cl[g_touch_win].x, y - g_cl[g_touch_win].y);
+            return;
+        }
         if (g_drag_win < 0 || !g_cl[g_drag_win].used) return;
         struct client *w = &g_cl[g_drag_win];
         int nx = x - g_drag_dx, ny = y - g_drag_dy;
@@ -1448,6 +1462,13 @@ static void input_drag(int phase, int x, int y)
         w->x = nx;
         w->y = ny;
     } else if (phase == 2) {
+        if (g_touch_win >= 0) {
+            if (g_cl[g_touch_win].used)
+                wline(g_cl[g_touch_win].fd, "input 2 %d %d\n",
+                      x - g_cl[g_touch_win].x, y - g_cl[g_touch_win].y);
+            g_touch_win = -1;
+            return;
+        }
         if (g_drag_win >= 0 && g_cl[g_drag_win].used)
             logf_("wms", "window %d '%s' moved to %d,%d", g_drag_win,
                   g_cl[g_drag_win].title, g_cl[g_drag_win].x, g_cl[g_drag_win].y);
@@ -1697,10 +1718,21 @@ static int tri(int t, int period)
  * the text in this surface is literally what that process printed. */
 #define TEXT_LINES 16
 #define TEXT_COLS 40
+#define TEXT_MAX 240
 
-static char g_text[TEXT_LINES][TEXT_COLS];
-static int g_ntext;
+static char g_text[TEXT_MAX][TEXT_COLS];
+static int g_ntext;      /* lines loaded from the program's output */
+static int g_text_off;   /* first visible line */
+static int g_drag_y = -1;
 static const char *g_text_path;
+
+static void text_scroll(int lines)
+{
+    g_text_off += lines;
+    if (g_text_off < 0) g_text_off = 0;
+    int max = g_ntext > TEXT_LINES ? g_ntext - TEXT_LINES : 0;
+    if (g_text_off > max) g_text_off = max;
+}
 
 static void text_reload(void)
 {
@@ -1713,7 +1745,7 @@ static void text_reload(void)
         return;
     }
     char line[TEXT_COLS * 2];
-    while (g_ntext < TEXT_LINES && fgets(line, sizeof line, f) != NULL) {
+    while (g_ntext < TEXT_MAX && fgets(line, sizeof line, f) != NULL) {
         int n = 0;
         for (int i = 0; line[i] != 0 && n < TEXT_COLS - 1; i++) {
             unsigned char ch = (unsigned char)line[i];
@@ -1727,6 +1759,11 @@ static void text_reload(void)
         g_ntext++;
     }
     fclose(f);
+    if (g_ntext == 0) {
+        snprintf(g_text[0], TEXT_COLS, "(NO OUTPUT YET)");
+        g_ntext = 1;
+    }
+    text_scroll(0);          /* clamp after the content changed size */
 }
 
 static void draw_app(int kind, canv *c, int t, int tx, int ty)
@@ -1777,11 +1814,24 @@ static void draw_app(int kind, canv *c, int t, int tx, int ty)
     case 3: {                                    /* TEXT: a program's output */
         c_rect(c, 0, 0, c->w, c->h, rgb(0x08, 0x0c, 0x10));
         if ((t & 3) == 0) text_reload();
-        if (g_ntext == 0) {
+        if (g_ntext <= 0) {
             c_text(c, 4, 5, "(RUNNING)", 1, rgb(0x60, 0x80, 0x90));
         }
-        for (int i = 0; i < g_ntext; i++)
-            c_text(c, 4, 5 + i * 9, g_text[i], 1, rgb(0xc8, 0xf0, 0xd0));
+        for (int i = 0; i < TEXT_LINES; i++) {
+            int li = g_text_off + i;
+            if (li >= g_ntext) break;
+            c_text(c, 4, 5 + i * 9, g_text[li], 1, rgb(0xc8, 0xf0, 0xd0));
+        }
+        /* scroll indicator: only when there is more text than fits */
+        if (g_ntext > TEXT_LINES) {
+            int track = c->h - 8;
+            int span = track * TEXT_LINES / g_ntext;
+            if (span < 8) span = 8;
+            int max = g_ntext - TEXT_LINES;
+            int pos = max > 0 ? (track - span) * g_text_off / max : 0;
+            c_rect(c, c->w - 4, 4, 2, track, rgb(0x18, 0x24, 0x2c));
+            c_rect(c, c->w - 4, 4 + pos, 2, span, rgb(0x4a, 0x9a, 0x80));
+        }
         break;
     }
     default:
@@ -1873,6 +1923,21 @@ static int cmd_app(int kind, const char *a1, const char *a2)
                     tx = x;
                     ty = y;
                     logf_("app", "%s touch %d,%d", title, x, y);
+                    /* a vertical drag inside a TEXT window scrolls its output */
+                    if (kind == 3) {
+                        if (k == 0) {
+                            g_drag_y = y;
+                        } else if (k == 1 && g_drag_y >= 0) {
+                            int d = y - g_drag_y;
+                            if (d >= 9 || d <= -9) {
+                                text_scroll(-d / 9);
+                                g_drag_y = y;
+                                logf_("app", "TEXT scroll %d/%d", g_text_off, g_ntext);
+                            }
+                        } else if (k == 2) {
+                            g_drag_y = -1;
+                        }
+                    }
                 }
             } else if (strncmp(rx, "close", 5) == 0) {
                 logf_("app", "%s closed by the window server", title);
