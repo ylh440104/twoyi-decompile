@@ -129,9 +129,11 @@ Java_io_sixiang_BinderBridge_prepareDump(JNIEnv *env, jclass cls, jstring jname)
                 (aparcel_marshal_fn)dlsym(RTLD_DEFAULT, "AParcel_marshal");
         size_t sz = size_fn ? size_fn(in) : 0;
         n += snprintf(out + n, sizeof out - (size_t)n, " size=%zu", sz);
-        if (marshal_fn) {
-            uint8_t buf[72];
-            size_t lim = sz < sizeof buf ? sz : sizeof buf;
+        if (marshal_fn && sz > 0 && sz <= sizeof(uint8_t[256])) {
+            /* The buffer has to be exactly the parcel's data size; passing a
+             * larger one makes marshal answer BAD_VALUE (-22). */
+            uint8_t buf[256];
+            size_t lim = sz;
             binder_status_t m = marshal_fn(in, buf, lim);
             n += snprintf(out + n, sizeof out - (size_t)n, " m=%d", (int)m);
             for (size_t i = 0; i < lim && n < (int)sizeof out - 4; i++)
