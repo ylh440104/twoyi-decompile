@@ -16,7 +16,7 @@
 | 签名 | `sixiang/keys/sixiang.jks`，alias `sixiang` |
 | 签名 SHA-256 | `26:12:5D:47:61:C9:BC:9E:11:43:D9:0B:CF:1F:D5:1B:39:8A:9C:EC:FF:82:B0:D8:D3:0F:D3:DD:C6:BD:F7:92` |
 | 内含 | `classes.dex`、`lib/arm64-v8a/libmini_loader.so`（bionic 静态，892 KB）、`assets/guest.zip`（Android 17 GSI 的 linker64/toybox/libc 等）、`assets/screen`（guest 画面程序，13 KB） |
-| 体积 / sha256 | 4,113,079 B / `c376eec19eb8940841daf766163b3a85c78995c46e2ac0821a710dbf07c3a662` |
+| 体积 / sha256 | 4,117,279 B / `a8605dac8e4d26a2f8006c5ede3a70ec49a9573eced4a526a2409d25a3bff3ef` |
 
 构建全部在 Actions：`.github/workflows/sixiang-apk.yml`（用 NDK 编 loader，再
 javac/d8/aapt2/zipalign/apksigner），产物与 `build.log`、`inspect.txt` 一起提交回仓库。
@@ -301,7 +301,7 @@ adb install -r sixiang/app/dist/SiXiang.apk
 | R5 | 画面通道换成 buffer 队列（socket + fd 传递） | ✅ 宿主建两个缓冲文件 → `LocalSocket.setFileDescriptorsForSend` 用 `SCM_RIGHTS` 把 fd 交给 guest → guest `recvmsg` 收 fd、`mmap`、画完通告 `frame <slot>` → 宿主贴图后回 `rel <slot>`。控制消息（tap/hit/focus）同一条 socket，不再有约定文件 |
 | R6 | guest `SurfaceFlinger` + `hwcomposer` shim | ❌ 未做 |
 | R7 | guest `init` → `zygote` → `system_server` 启动序列 | ❌ 未做（需要打过补丁的 ROM） |
-| R8 | `binder` / `servicemanager` 代理 | ❌ 未做 |
+| R8 | `binder` / `servicemanager` 代理 | 🟡 **机制已验证**：guest 借 app 的 binder fd 只能拿到 `BINDER_VERSION`（事务回 `BR_DEAD_REPLY`）；改成「guest 发起 → 宿主用 `libbinder_ndk` 在自身上下文里执行」后，`relay: getService("activity") -> 有句柄`。任意 parcel 的 `transact()` 重放（system_server 的服务调用）尚未接 |
 | R9 | `InputFlinger` 注入（真实触摸事件进 guest 输入栈） | ❌ 仍是私有协议：触摸坐标 + `text`/`clear` 文本，走我们的 socket，不是 guest 的 `InputFlinger`/`InputReader` |
 
 **为什么 R5–R9 不是这一轮能完成的**：R7 依赖一份打过补丁的 guest ROM（twoyi 自己

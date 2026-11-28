@@ -110,6 +110,34 @@ painter| screen: binder reply failed cmd=0x7205
 小库），而当前设计是「无 JNI」。要么接受引入一个小 JNI 层（几十行，只做 transact），
 要么把这层做成独立 native 可执行文件（走同样的 socket），后者与现有架构一致。
 
+### 3.1 已经做了：宿主侧 relay（JNI + libbinder_ndk）
+
+在 `sixiang/jni/binder_bridge.c` 里用 NDK 的 `libbinder_ndk` 实现了宿主侧调用，
+`BinderBridge.canGetService(name)` 由 app 在自己的 task 上下文里执行。模拟器实测：
+
+```
+binder: 打开 /dev/binder 成功（probe）
+screen: binder fd=4 ioctl rc=0 errno=0 version=8      ← guest 借用连接 OK
+screen: binder txn rc=0 w=68/68 r=12
+screen: binder reply failed cmd=0x7205                 ← guest 自己发：DEAD_REPLY
+relay: getService("activity") -> 有句柄                 ← 宿主代做：成功
+```
+
+结论：**「谁是调用者」这件事确实不能绕过**，但「guest 发起 + 宿主执行」这条路是通的。
+这一步的产物：APK 里多一个 `lib/<abi>/libsixiang_binder.so`（约 6.8 KB）。
+
+**还没做的**：让 guest 能发**任意** parcel 的 `transact()`（比如 `system_server` 的
+服务调用）。差的是把 `AParcel` 的原始字节搬进搬出——NDK 的 AParcel 接口是类型化的
+（`AParcel_writeInt32/String/...`），要搬运任意字节得自己写一层按类型分发的编解码，
+或者改用私有 `libbinder`（app 链接不到）。这是 R8 剩下的那一半。
+
+### 3.2 NDK 的一个坑
+
+CI 上的 NDK 30.0.16248370 的 sysroot 里**没有** `android/binder_manager.h`（只有
+`binder_ibinder.h` / `binder_parcel.h` 等）。`AServiceManager_getService` 的符号在
+`libbinder_ndk.so` 里，所以我们自己声明原型、直接 `-lbinder_ndk` 链接。构建脚本已
+按「有头文件就编、没有就跳过」处理，不会因此把 APK 构建搞挂。
+
 ---
 
 **一句话**：R6–R9 是「搬 ROM + 写 binder 改道 + 写 HWC shim」三件事，前两件是几周
