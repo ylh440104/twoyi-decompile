@@ -55,21 +55,24 @@ jobs:
           tail -20 "$LOG"
           exit $rc
 
-      - name: Commit the shim
+      - name: Commit the shim (and the log even when it failed)
+        if: always()
         run: |
           set -uo pipefail
           git config user.name sixiang
           git config user.email sixiang@local
-          git add -f sixiang/rom/out/libbase.so sixiang/rom/out/build.log
+          ls -l sixiang/rom/out || true
+          git add -f sixiang/rom/out/build.log 2>/dev/null || true
+          [ -f sixiang/rom/out/libbase.so ] && git add -f sixiang/rom/out/libbase.so
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
-          git commit -q -m "rom: libbase shim for the API 37 init ($(git rev-parse --short HEAD))"
+          git commit -q -m "rom: libbase shim build log ($(git rev-parse --short HEAD))"
           for i in 1 2 3; do
             if git pull --rebase -q origin main && git push -q origin HEAD:main; then
               echo PUSHED; exit 0
             fi
             sleep 4
           done
-          echo "::warning::could not push the shim"
+          echo "::warning::could not push"
 
       - name: Keep the artifact too
         uses: actions/upload-artifact@v4
