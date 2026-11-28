@@ -134,20 +134,32 @@ log "== start the activity (this is the whole point) =="
 adb shell am start -W -n "$ACT" 2>&1 | tee -a "$LOG"
 sleep 12
 
-# Tap inside the guest screen view: the coordinate goes into the shared header
-# (the painter draws a ripple) and the tile under it launches a guest applet.
+# Taps are expressed in *guest* pixels. The app logs the view transform
+# ("view: s=2.902 l=76 t=201"), so the test does not have to guess where the
+# letterboxed 320x568 surface sits on this particular device -- which is how an
+# earlier run tapped toybox tiles instead of the window apps on row 0.
 log ""
-log "== tap into the guest screen =="
-adb shell input tap 540 900 2>&1 | tee -a "$LOG"
-sleep 2
-# A tap on the first tile row opens a window app: its own guest process with its
-# own surface, composited by the guest window server.
-adb shell input tap 300 400 2>&1 | tee -a "$LOG"
-sleep 3
-adb shell input tap 540 700 2>&1 | tee -a "$LOG"
-sleep 2
-adb shell input tap 540 1100 2>&1 | tee -a "$LOG"
-sleep 3
+log "== tap into the guest screen (guest coordinates) =="
+GEOM=$(adb logcat -d -s SiXiang:V 2>/dev/null | grep -o 'view: s=[0-9.]* l=[0-9]* t=[0-9]*' | tail -1)
+S=$(echo "$GEOM" | sed -n 's/.*s=\([0-9.]*\).*//p')
+L=$(echo "$GEOM" | sed -n 's/.*l=\([0-9]*\).*//p')
+T=$(echo "$GEOM" | sed -n 's/.*t=\([0-9]*\).*//p')
+log "geometry: ${GEOM:-<none>}"
+if [ -n "$S" ] && [ -n "$L" ] && [ -n "$T" ]; then
+    tapg() {
+        x=$(awk -v s="$S" -v o="$L" -v g="$1" 'BEGIN{printf "%d", o + g*s}')
+        y=$(awk -v s="$S" -v o="$T" -v g="$2" 'BEGIN{printf "%d", o + g*s}')
+        log "tap guest($1,$2) -> device($x,$y)"
+        adb shell input tap "$x" "$y" >>"$LOG" 2>&1
+    }
+    tapg 44 72; sleep 3      # tile 0 -> a window app (its own guest process)
+    tapg 100 100; sleep 2    # inside that window -> input reaches that process
+    tapg 216 40; sleep 2     # the window's close box
+    tapg 121 72; sleep 3     # tile 1 -> a second window
+else
+    log "!! no view geometry in logcat; falling back to fixed device taps"
+    adb shell input tap 540 900 >>"$LOG" 2>&1; sleep 3
+fi
 
 # ------------------------------------------------------------------ evidence
 log ""
@@ -223,6 +235,13 @@ if grep -q 'wms: window' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: no guest window was created"
 fi
+# Window input path: a tap inside a window must reach that window's process.
+if grep -q ' touch ' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: a tap inside a window reached its guest process"
+    ok=$((ok + 1))
+else
+    log "FAIL: no input reached a window process"
+fi
 # Keyboard path: the app's text must reach the guest's renderer.
 if grep -q ': text=' "$OUT/logcat.txt" 2>/dev/null; then
     log "PASS: typed text reached the guest"
@@ -230,5 +249,5 @@ if grep -q ': text=' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: typed text never reached the guest"
 fi
-[ "$ok" = "6" ] && exit 0
+[ "$ok" = "7" ] && exit 0
 exit 1

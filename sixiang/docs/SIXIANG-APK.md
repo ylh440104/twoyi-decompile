@@ -409,6 +409,13 @@ HOSTSIM PASS
 （最后三行还验证了「宿主关掉连接 → wms 退出 → init 重生 5 次 → 放弃并整体退出」，
 不会留下孤儿进程。）
 
+**测试怎么点得准**：模拟器上的 `adb shell input tap` 用的是设备像素，而 guest 画面是
+letterbox 在中间的一块 320×568。之前那轮就是用固定设备坐标点到了 toybox 图标而没点到
+窗口应用（verdict 里 `FAIL: no guest window was created`）。现在 `FrameView` 在
+`onSizeChanged` 里把变换打进日志：`view: s=2.902 l=76 t=201`，`ui-smoke.sh` 读这行、
+用 `awk` 把 guest 坐标（图标格心、窗口内一点、关闭框）换成设备坐标再点，于是测试与
+设备分辨率无关。
+
 **仍然没有的**：AOSP 的 `init`/`zygote`/`system_server`、`SurfaceFlinger`、`InputFlinger`
 本身——它们要的是打过补丁的 guest ROM，不是这段代码再往前推一步。这一节交付的是
 它们在容器里**对应的那一层**：服务表与监督、合成与窗口管理、输入分发，而且是按

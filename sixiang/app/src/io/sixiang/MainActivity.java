@@ -942,6 +942,21 @@ public class MainActivity extends Activity {
             listener = l;
         }
 
+        /**
+         * The guest pixel -> view transform, in the log, so an automated test can
+         * tap a specific guest pixel instead of guessing from the device size.
+         */
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            float s = scale();
+            if (s <= 0) return;
+            int left = (int) ((w - fbW * s) / 2f);
+            int top = (int) ((h - fbH * s) / 2f);
+            say("view: s=" + String.format(java.util.Locale.US, "%.3f", s)
+                    + " l=" + left + " t=" + top);
+        }
+
         private float scale() {
             return Math.min(getWidth() / (float) fbW, getHeight() / (float) fbH);
         }
