@@ -16,7 +16,7 @@
 | 签名 | `sixiang/keys/sixiang.jks`，alias `sixiang` |
 | 签名 SHA-256 | `26:12:5D:47:61:C9:BC:9E:11:43:D9:0B:CF:1F:D5:1B:39:8A:9C:EC:FF:82:B0:D8:D3:0F:D3:DD:C6:BD:F7:92` |
 | 内含 | `classes.dex`、`lib/arm64-v8a/libmini_loader.so`（bionic 静态，892 KB）、`assets/guest.zip`（Android 17 GSI 的 linker64/toybox/libc 等）、`assets/sx`（guest 用户态：init + 窗口服务器 + 窗口应用，一个二进制三种身份） |
-| 体积 / sha256 | 4,133,659 B / `dfff3bc212daaea87cf1a8ba8032a192c98f8f25b0f776dae6c899b80e43e44f` |
+| 体积 / sha256 | 4,133,659 B / `de7ea4b8da03b1ba33aff6c5f129e348101b8ef77e3111ade2425d6b593c3914` |
 
 构建全部在 Actions：`.github/workflows/sixiang-apk.yml`（用 NDK 编 loader，再
 javac/d8/aapt2/zipalign/apksigner），产物与 `build.log`、`inspect.txt` 一起提交回仓库。
@@ -498,3 +498,21 @@ btxn sm #65535 -> 4 B
 binder: UNKNOWN_TRANSACTION —— parcel 已到真实 servicemanager
 binder: BAD_TYPE —— 真实节点拒了我们的 AIDL 信封
 ```
+
+**模拟器实测（CI run `46187036616`）**：10/10 全绿，包含拖动：
+
+```
+PASS: dragging a window's title bar moved it in the guest
+PASS: the guest window server created a window
+PASS: a tap inside a window reached its guest process
+PASS: a raw guest parcel reached the real servicemanager (UNKNOWN_TRANSACTION for a bogus code)
+NOTE: real IServiceManager methods still answer BAD_TYPE -- the AIDL envelope is the open item
+```
+
+guest 原文：`wms: drag start window 0 'CLOCK'` → `wms: window 0 'CLOCK' moved to 26,152`。
+
+**界面这轮的增量**：
+
+- 窗口可以拖着标题栏移动（宿主发 `drag <phase> <x> <y>`，guest 做命中与位移，边界夹在状态栏与任务条之间）；
+- app 里多了一条「任务」栏，窗口列表由 guest 的 `win <n> <focus> <titles...>` 驱动，点 chip 发 `task <i>` 切焦点；
+- 任务栏固定高度：窗口一出现就多一个 chip，如果那一行变高，给 guest 的画面会被挤小、之前缓存的点击换算也会失效（上一轮就是因此拖不动）。
