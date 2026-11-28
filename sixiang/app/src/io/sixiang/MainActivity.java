@@ -551,6 +551,7 @@ public class MainActivity extends Activity {
                 /* The AIDL envelope reference: what libbinder writes for a real
                  * service, to compare with the parcel the guest hands over. */
                 try {
+                    say("binder parcel: " + BinderBridge.parcelDump());
                     say("binder prepare: " + BinderBridge.prepareDump("activity"));
                 } catch (Throwable t) {
                     say("binder prepare: " + t);

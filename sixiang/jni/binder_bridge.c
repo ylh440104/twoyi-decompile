@@ -148,3 +148,62 @@ Java_io_sixiang_BinderBridge_prepareDump(JNIEnv *env, jclass cls, jstring jname)
     return (*env)->NewStringUTF(env, out);
 }
 
+/*
+ * The reference bytes, taken from libbinder's own Parcel (the approach the
+ * reviewer asked for). AIBinder_prepareTransaction cannot help (a BpBinder has
+ * no descriptor) and AParcel_marshal refuses, so this goes one level down:
+ * dlopen libbinder.so and call Parcel::obtain / String16 / writeInterfaceToken
+ * through their mangled names.
+ *
+ * Every symbol is reported by name, so a failure here says exactly which one is
+ * missing instead of producing an empty hex string.
+ */
+JNIEXPORT jstring JNICALL
+Java_io_sixiang_BinderBridge_parcelDump(JNIEnv *env, jclass cls)
+{
+    (void)cls;
+    char out[600];
+    int n = 0;
+    out[0] = 0;
+    void *h = dlopen("libbinder.so", RTLD_NOW | RTLD_LOCAL);
+    if (h == NULL) {
+        snprintf(out, sizeof out, "dlopen: %s", dlerror() ? dlerror() : "?");
+        return (*env)->NewStringUTF(env, out);
+    }
+    void *f_obtain = dlsym(h, "_ZN7android6Parcel6obtainEv");
+    void *f_s16 = dlsym(h, "_ZN7android8String16C1EPKc");
+    if (f_s16 == NULL) f_s16 = dlsym(h, "_ZN7android8String16C2EPKc");
+    void *f_tok = dlsym(h, "_ZN7android6Parcel19writeInterfaceTokenERKNS_8String16E");
+    void *f_data = dlsym(h, "_ZNK7android6Parcel4dataEv");
+    void *f_size = dlsym(h, "_ZNK7android6Parcel8dataSizeEv");
+    n += snprintf(out + n, sizeof out - (size_t)n, "obtain=%d s16=%d tok=%d data=%d size=%d",
+                  f_obtain != NULL, f_s16 != NULL, f_tok != NULL, f_data != NULL,
+                  f_size != NULL);
+    if (!f_obtain || !f_s16 || !f_tok || !f_data || !f_size) {
+        return (*env)->NewStringUTF(env, out);
+    }
+
+    void *(*obtain)(void) = (void *(*)(void))f_obtain;
+    void (*s16_ctor)(void *, const char *) = (void (*)(void *, const char *))f_s16;
+    int (*write_token)(void *, const void *) = (int (*)(void *, const void *))f_tok;
+    const uint8_t *(*data)(const void *) = (const uint8_t *(*)(const void *))f_data;
+    size_t (*dsize)(const void *) = (size_t (*)(const void *))f_size;
+
+    void *parcel = obtain();
+    if (parcel == NULL) {
+        return (*env)->NewStringUTF(env, "obtain returned null");
+    }
+    /* String16 is { uint32 size; const char16_t* data; } on this ABI. */
+    uint64_t s16[2] = {0, 0};
+    s16_ctor(s16, "android.os.IServiceManager");
+    int rc = write_token(parcel, s16);
+    size_t sz = dsize(parcel);
+    const uint8_t *d = data(parcel);
+    n += snprintf(out + n, sizeof out - (size_t)n, " rc=%d size=%zu:", rc, sz);
+    if (d != NULL) {
+        size_t lim = sz < 64 ? sz : 64;
+        for (size_t i = 0; i < lim && n < (int)sizeof out - 4; i++)
+            n += snprintf(out + n, sizeof out - (size_t)n, " %02x", d[i]);
+    }
+    return (*env)->NewStringUTF(env, out);
+}

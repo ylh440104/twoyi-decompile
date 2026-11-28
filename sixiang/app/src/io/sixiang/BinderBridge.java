@@ -52,6 +52,9 @@ final class BinderBridge {
     /** libbinder's own parcel for this service, as hex -- the reference we compare against. */
     static native String prepareDump(String name);
 
+    /** The token bytes libbinder itself writes (Parcel::writeInterfaceToken). */
+    static native String parcelDump();
+
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 
     static String hex(byte[] b, int n) {
