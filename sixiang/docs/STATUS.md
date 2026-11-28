@@ -16,6 +16,7 @@
 | 键盘/文本进 guest，由 guest 用自带点阵字库渲染 | `PASS: typed text reached the guest` |
 | 原始 binder parcel 能从 guest 交到宿主、由宿主在自己的 binder_proc 里发出，并**到达真实节点** | 假 code → `-74 UNKNOWN_TRANSACTION`（`PASS: a raw guest parcel reached the real servicemanager`） |
 | 被监督的第二个服务 `sx sh` 是**真的 `toybox sh`**：两个 pipe 接到它的 stdin/stdout，app 的「终端」通过 abstract socket `<wm>-sh` 直连 | CI `46199159436`（10/10 PASS，`PASS: the container shell service is live and attached`）；本机 `sx sh` + 客户端实测 `echo hello-from-container` / `pwd` 原样返回，client 断开后 shell 存活 |
+| 图标里的每个程序（toybox applet）**在自己的窗口里跑**：wms 把它的 stdout/stderr 重定向到文件，再起 `sx app 3 <file>` 用 guest 点阵字库把输出画进一个独立 surface | 本机整栈（真 wms + host-sim）实测：`wms: started toybox 'ls /'` → `wms: output window 'LS'` → `app: window 'LS' 244x154`；导出 ppm 采样窗口区 = 底色 `08 0c 10` 15097 px + 文字 `c8 f0 d0` 303 px；宿主收到 `win 1 0 LS` |
 
 进程树：
 

@@ -839,6 +839,31 @@ static pid_t spawn(char *const argv[])
     return p;
 }
 
+/* Same, with stdout+stderr captured into a file: that file is what the TEXT
+ * window renders, so a tile's program runs in its own window. */
+static pid_t spawn_to(char *const argv[], const char *out)
+{
+    pid_t p = fork();
+    if (p < 0) {
+        logf_("wms", "fork: %s", strerror(errno));
+        return -1;
+    }
+    if (p == 0) {
+        if (out != NULL) {
+            int fd = open(out, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd >= 0) {
+                dup2(fd, 1);
+                dup2(fd, 2);
+                if (fd > 2) close(fd);
+            }
+        }
+        execv(argv[0], argv);
+        fprintf(stderr, "wms: exec %s: %s\n", argv[0], strerror(errno));
+        _exit(127);
+    }
+    return p;
+}
+
 static void spawn_window_app(int kind)
 {
     char k[8];
@@ -859,19 +884,67 @@ static void spawn_window_app(int kind)
 
 static void spawn_toybox(int tile)
 {
-    char *argv[16];
+    const char *root = env_str("SIXIANG_ROOT", ".");
+    char dir[256];
+    char outp[320];
+    char name[24];
+
     int n = 0;
-    argv[n++] = (char *)g_linker;
-    argv[n++] = (char *)g_toybox;
+    for (const char *q = g_applets[tile]; *q != 0 && n < 15; q++) {
+        char ch = *q;
+        if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
+        if (ch == ' ' || ch == '/' || ch == '.') ch = '_';
+        name[n++] = ch;
+    }
+    name[n] = 0;
+    if (n == 0) return;
+
+    /* window title: the program's name, not its whole command line */
+    char title[24];
+    int tn = 0;
+    for (const char *q = g_applets[tile]; *q != 0 && *q != ' ' && tn < 15; q++) {
+        char ch = *q;
+        if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
+        if (ch == '/' || ch == '.') ch = '_';
+        title[tn++] = ch;
+    }
+    title[tn] = 0;
+    if (tn == 0) snprintf(title, sizeof title, "%s", name);
+
+    snprintf(dir, sizeof dir, "%s/tmp", root);
+    mkdir(dir, 0755);
+    snprintf(outp, sizeof outp, "%s/%d-%s.txt", dir, tile, name);
+
+    char *argv[16];
+    int c = 0;
+    argv[c++] = (char *)g_linker;
+    argv[c++] = (char *)g_toybox;
     char buf[64];
     snprintf(buf, sizeof buf, "%s", g_applets[tile]);
     char *save = buf;
     char *word;
-    while ((word = next_word(&save)) != NULL && n < 15) argv[n++] = word;
-    argv[n] = NULL;
-    if (n <= 2) return;
-    pid_t p = spawn(argv);
-    logf_("wms", "started toybox '%s' pid=%d", g_applets[tile], (int)p);
+    while ((word = next_word(&save)) != NULL && c < 15) argv[c++] = word;
+    argv[c] = NULL;
+    if (c <= 2) return;
+
+    pid_t p = spawn_to(argv, outp);
+    logf_("wms", "started toybox '%s' pid=%d out=%s", g_applets[tile], (int)p, outp);
+
+    /* The program's output is a window, not a console dump: same binary, same
+     * linker, one more guest process with its own surface. */
+    if (g_self != NULL && *g_self != 0) {
+        char *wargv[7];
+        int k = 0;
+        wargv[k++] = (char *)g_linker;
+        wargv[k++] = (char *)g_self;
+        wargv[k++] = (char *)"app";
+        wargv[k++] = (char *)"3";
+        wargv[k++] = outp;
+        wargv[k++] = title;
+        wargv[k] = NULL;
+        pid_t wp = spawn(wargv);
+        logf_("wms", "output window '%s' pid=%d", title, (int)wp);
+    }
 }
 
 static void launch_tile(int idx)
@@ -1619,6 +1692,43 @@ static int tri(int t, int period)
     return p < period / 2 ? p * 2 : (period - p) * 2;
 }
 
+/* A window that shows the output of a real guest program. wms redirects the
+ * program's stdout/stderr into a file and starts `sx app 3 <file> <title>`, so
+ * the text in this surface is literally what that process printed. */
+#define TEXT_LINES 16
+#define TEXT_COLS 40
+
+static char g_text[TEXT_LINES][TEXT_COLS];
+static int g_ntext;
+static const char *g_text_path;
+
+static void text_reload(void)
+{
+    g_ntext = 0;
+    if (g_text_path == NULL) return;
+    FILE *f = fopen(g_text_path, "r");
+    if (f == NULL) {
+        snprintf(g_text[0], TEXT_COLS, "(NO OUTPUT YET)");
+        g_ntext = 1;
+        return;
+    }
+    char line[TEXT_COLS * 2];
+    while (g_ntext < TEXT_LINES && fgets(line, sizeof line, f) != NULL) {
+        int n = 0;
+        for (int i = 0; line[i] != 0 && n < TEXT_COLS - 1; i++) {
+            unsigned char ch = (unsigned char)line[i];
+            if (ch == '\n' || ch == '\r') break;
+            if (ch == '\t') ch = ' ';
+            if (ch >= 'a' && ch <= 'z') ch = (unsigned char)(ch - 'a' + 'A');
+            if (ch < ' ' || ch > '~') ch = '?';
+            g_text[g_ntext][n++] = (char)ch;
+        }
+        g_text[g_ntext][n] = 0;
+        g_ntext++;
+    }
+    fclose(f);
+}
+
 static void draw_app(int kind, canv *c, int t, int tx, int ty)
 {
     switch (kind) {
@@ -1664,6 +1774,16 @@ static void draw_app(int kind, canv *c, int t, int tx, int ty)
         }
         break;
     }
+    case 3: {                                    /* TEXT: a program's output */
+        c_rect(c, 0, 0, c->w, c->h, rgb(0x08, 0x0c, 0x10));
+        if ((t & 3) == 0) text_reload();
+        if (g_ntext == 0) {
+            c_text(c, 4, 5, "(RUNNING)", 1, rgb(0x60, 0x80, 0x90));
+        }
+        for (int i = 0; i < g_ntext; i++)
+            c_text(c, 4, 5 + i * 9, g_text[i], 1, rgb(0xc8, 0xf0, 0xd0));
+        break;
+    }
     default:
         c_rect(c, 0, 0, c->w, c->h, rgb(0x30, 0x30, 0x30));
         break;
@@ -1671,7 +1791,7 @@ static void draw_app(int kind, canv *c, int t, int tx, int ty)
     (void)t;
 }
 
-static int cmd_app(int kind)
+static int cmd_app(int kind, const char *a1, const char *a2)
 {
     const char *wm = env_str("SIXIANG_WM", "sixiang-wm");
     int w = 232, h = 148;
@@ -1680,6 +1800,13 @@ static int cmd_app(int kind)
     case 0: title = "CLOCK"; w = 200; h = 120; break;
     case 1: title = "PAINT"; w = 236; h = 150; break;
     case 2: title = "METER"; w = 220; h = 130; break;
+    case 3:
+        g_text_path = a1;
+        title = (a2 != NULL && *a2 != 0) ? a2 : "OUT";
+        w = 4 + TEXT_COLS * 6;
+        h = 10 + TEXT_LINES * 9;
+        if (w > g_w - 8) w = g_w - 8;
+        break;
     }
 
     int fd = memfd_new("sx-surface");
@@ -1958,7 +2085,9 @@ int main(int argc, char **argv)
     const char *mode = (argc > 1 && argv[1][0]) ? argv[1] : "wms";
     if (strcmp(mode, "init") == 0) return cmd_init();
     if (strcmp(mode, "wms") == 0) return cmd_wms();
-    if (strcmp(mode, "app") == 0) return cmd_app(argc > 2 ? atoi(argv[2]) : 0);
+    if (strcmp(mode, "app") == 0)
+        return cmd_app(argc > 2 ? atoi(argv[2]) : 0, argc > 3 ? argv[3] : NULL,
+                       argc > 4 ? argv[4] : NULL);
     if (strcmp(mode, "sh") == 0) return cmd_sh();
     if (strcmp(mode, "sm") == 0) return cmd_sm();
     fprintf(stderr, "sx: unknown mode '%s' (want init|wms|app)\n", mode);
