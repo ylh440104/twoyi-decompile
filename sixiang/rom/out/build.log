@@ -1,2 +1,2 @@
-clang++: error: no such file or directory: 'sixiang/rom/libbase_shim.cpp'
-clang++: error: no input files
+-rwxr-xr-x 1 runner runner 43224 Nov 28 22:18 sixiang/rom/out/libbase.so
+00000000000066e4 T _ZN7android4base4JoinIcEENSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEERKNS2_6vectorIS8_NS6_IS8_EEEET_
