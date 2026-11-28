@@ -16,7 +16,7 @@
 | 签名 | `sixiang/keys/sixiang.jks`，alias `sixiang` |
 | 签名 SHA-256 | `26:12:5D:47:61:C9:BC:9E:11:43:D9:0B:CF:1F:D5:1B:39:8A:9C:EC:FF:82:B0:D8:D3:0F:D3:DD:C6:BD:F7:92` |
 | 内含 | `classes.dex`、`lib/arm64-v8a/libmini_loader.so`（bionic 静态，892 KB）、`assets/guest.zip`（Android 17 GSI 的 linker64/toybox/libc 等）、`assets/sx`（guest 用户态：init + 窗口服务器 + 窗口应用，一个二进制三种身份） |
-| 体积 / sha256 | 4,117,279 B / `a8605dac8e4d26a2f8006c5ede3a70ec49a9573eced4a526a2409d25a3bff3ef` |
+| 体积 / sha256 | 4,125,467 B / `547237410641a1f1b9e10f12bc26044e11579dd1536b9d5799834db27fd14e78` |
 
 构建全部在 Actions：`.github/workflows/sixiang-apk.yml`（用 NDK 编 loader，再
 javac/d8/aapt2/zipalign/apksigner），产物与 `build.log`、`inspect.txt` 一起提交回仓库。
@@ -408,6 +408,37 @@ HOSTSIM PASS
 
 （最后三行还验证了「宿主关掉连接 → wms 退出 → init 重生 5 次 → 放弃并整体退出」，
 不会留下孤儿进程。）
+
+**模拟器实测（CI run `46181572746`，Android 13 x86_64）**：七条 verdict 全绿。
+
+```
+PASS: guest frames reached the screen view
+PASS: the guest ran inside the app
+PASS: a tap landed on a tile and launched its guest applet
+PASS: the guest init booted its service table
+PASS: the guest window server created a window
+PASS: a tap inside a window reached its guest process
+PASS: typed text reached the guest
+```
+
+对应的 guest 日志（原文）：
+
+```
+init: boot complete (1 services)
+wms: up 320x568 dpi=100 tiles=69x77 labels=16 applets=16 pid=3569 wm=sixiang-wm-a62144
+tap -> 图标 0 · 窗口应用 win clock（guest 进程，自己的 surface）
+wms: started window app 0 pid=3880
+app: window 'CLOCK' 200x120 pid=3880
+wms: window 0 'CLOCK' 200x120 pid=3880 at 26,50
+wms: frame 300 slot=0 windows=1 focus=0
+app: CLOCK touch 67,59
+wms: window 0 'CLOCK' closed (close box)
+app: CLOCK closed by the window server
+```
+
+截图 `sixiang/app/dist/ui.png`（172 KB，在 `ui-evidence` 分支）：画面顶部是 guest 画的状态栏（`SIXIANG` + 时钟），下面是 4×4 图标，再下面是 `CLOCK` 窗口（标题栏 + 关闭框 + guest 自己算的时分秒），最底是任务条。
+
+
 
 **测试怎么点得准**：模拟器上的 `adb shell input tap` 用的是设备像素，而 guest 画面是
 letterbox 在中间的一块 320×568。之前那轮就是用固定设备坐标点到了 toybox 图标而没点到
