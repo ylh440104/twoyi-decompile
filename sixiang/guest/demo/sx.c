@@ -247,7 +247,7 @@ static int sock_srv(const char *name)
 static void wline(int fd, const char *fmt, ...)
 {
     if (fd < 0) return;
-    char buf[160];
+    char buf[1024];
     va_list ap;
     va_start(ap, fmt);
     int n = vsnprintf(buf, sizeof buf, fmt, ap);
@@ -916,14 +916,18 @@ static void hexenc_(const uint8_t *b, int n, char *out, int cap)
  */
 static void binder_raw_probe(void)
 {
-    uint8_t p[192];
-    char hx[512];
+    uint8_t p[256];
+    char hx[700];
     int n = 0;
+
+    /* First the decisive one: a code servicemanager cannot know. -74
+     * (UNKNOWN_TRANSACTION) can only come from a node that saw the parcel, and
+     * it is immune to whatever the AIDL envelope check does. */
     n = (int)put_u32(p, (size_t)n, 0);                 /* strict mode policy */
     n = (int)put_s16(p, (size_t)n, "android.os.IServiceManager");
-    n = (int)put_u32(p, (size_t)n, 0);                 /* dumpPriority */
     hexenc_(p, n, hx, (int)sizeof hx);
-    wline(g_ctl, "btxn sm 4 %s\n", hx);
+    wline(g_ctl, "btxn sm 65535 %s\n", hx);
+    logf_("wms", "binder: probe 65535 sent (%d B parcel)", n);
 
     n = 0;
     n = (int)put_u32(p, (size_t)n, 0);
@@ -931,16 +935,15 @@ static void binder_raw_probe(void)
     n = (int)put_s16(p, (size_t)n, "activity");
     hexenc_(p, n, hx, (int)sizeof hx);
     wline(g_ctl, "btxn sm 2 %s\n", hx);
+    logf_("wms", "binder: probe checkService sent (%d B parcel)", n);
 
-    /* A code servicemanager cannot know: if this one comes back as -74
-     * (UNKNOWN_TRANSACTION) then the transport is proven and only the AIDL
-     * envelope for the real methods is left. */
     n = 0;
     n = (int)put_u32(p, (size_t)n, 0);
     n = (int)put_s16(p, (size_t)n, "android.os.IServiceManager");
+    n = (int)put_u32(p, (size_t)n, 0);                 /* dumpPriority */
     hexenc_(p, n, hx, (int)sizeof hx);
-    wline(g_ctl, "btxn sm 65535 %s\n", hx);
-    logf_("wms", "binder: 3 个原始 parcel 事务已交给宿主（listServices / checkService / 假 code）");
+    wline(g_ctl, "btxn sm 4 %s\n", hx);
+    logf_("wms", "binder: probe listServices sent (%d B parcel)", n);
 }
 
 static void binder_reply(char *line)
