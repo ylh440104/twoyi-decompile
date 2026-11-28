@@ -45,6 +45,7 @@ jobs:
           LOG=sixiang/rom/out/build.log
           set +e
           "$CXX" -O2 -fPIC -shared -std=c++17 -stdlib=libc++ \
+              -D_LIBCPP_ABI_NAMESPACE=__1 \
               -o sixiang/rom/out/libbase.so sixiang/rom/libbase_shim.cpp 2>&1 | tee "$LOG"
           rc=${PIPESTATUS[0]}
           set -e
