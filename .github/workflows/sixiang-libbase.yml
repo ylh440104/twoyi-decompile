@@ -1,0 +1,81 @@
+name: SiXiang libbase shim
+
+# Builds the `libbase` shim the guest `init` needs and commits the .so back, so
+# the probe on the phone can pick it up.
+#
+# Why a separate workflow: the AOSP `init` in sixiang/rom/bionic-api37.zip wants
+# API 37 libbase symbols that the phone's API 33 libbase does not export
+# (android::base::Join, MakeResultErrorWithCode, fmt::vformat, ...). Those return
+# or build libc++ objects, so zero-filled stubs are not usable -- they have to be
+# compiled against bionic's libc++, i.e. with the NDK, which only CI has.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'sixiang/rom/libbase_shim.cpp'
+      - 'sixiang/rom/libvendorsupport_stub.c'
+      - '.github/workflows/sixiang-libbase.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Locate the NDK
+        run: |
+          set -uo pipefail
+          NDK=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "${NDK:-}" ]; then
+            NDK=$(ls -d "$ANDROID_SDK"/ndk/* 2>/dev/null | sort -V | tail -1 || true)
+          fi
+          test -n "${NDK:-}" || { echo "::error::no NDK"; exit 1; }
+          echo "NDK=$NDK" >> "$GITHUB_ENV"
+          ls "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin" | grep -c clang++ || true
+
+      - name: Build libbase.so (libc++ ABI)
+        run: |
+          set -uo pipefail
+          mkdir -p sixiang/rom/out
+          CXX=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang++
+          LOG=sixiang/rom/out/build.log
+          set +e
+          "$CXX" -O2 -fPIC -shared -std=c++17 -static-libstdc++ \
+              -o sixiang/rom/out/libbase.so sixiang/rom/libbase_shim.cpp 2>&1 | tee "$LOG"
+          rc=${PIPESTATUS[0]}
+          set -e
+          { ls -l sixiang/rom/out/libbase.so 2>/dev/null
+            "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only \
+                sixiang/rom/out/libbase.so 2>/dev/null | grep -c 'base4Join' || true
+          } >> "$LOG" 2>&1 || true
+          tail -20 "$LOG"
+          exit $rc
+
+      - name: Commit the shim
+        run: |
+          set -uo pipefail
+          git config user.name sixiang
+          git config user.email sixiang@local
+          git add -f sixiang/rom/out/libbase.so sixiang/rom/out/build.log
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -q -m "rom: libbase shim for the API 37 init ($(git rev-parse --short HEAD))"
+          for i in 1 2 3; do
+            if git pull --rebase -q origin main && git push -q origin HEAD:main; then
+              echo PUSHED; exit 0
+            fi
+            sleep 4
+          done
+          echo "::warning::could not push the shim"
+
+      - name: Keep the artifact too
+        uses: actions/upload-artifact@v4
+        with:
+          name: libbase-shim
+          path: |
+            sixiang/rom/out/libbase.so
+            sixiang/rom/out/build.log
+          if-no-files-found: warn
