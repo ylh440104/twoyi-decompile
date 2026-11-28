@@ -115,10 +115,23 @@ pc in 78a95bd000-78a95dd000 rw-p 00:00 0   (the 8 MB stack we hand init)
 顺带确认了一个真缺陷：我们把 guest 的栈做成 **1 MB**，而 `init` 第二阶段不够用
 （崩溃点贴着栈顶 0x1030），`loader/mini_loader.c` 已改成 8 MB。
 
-仍未闭合的一点：在这条路径上 `ucontext` 的 `fault_address` 读出来不是合法地址，
-而在同一条系统调用的独立自测里是正常的（`sig=11 fault=0 pc=0x…`），
-说明 bionic 进程里那次投递与自测不同；下一步要么换 `SA_ONSTACK` + 自建 sigaltstack，
-要么用 `prctl`/`ptrace` 侧路取 PC。**这条没有结论，不要当成已解决。**
+仍未闭合的一点，但现在有确切形态：
+
+- 加了**自建 `sigaltstack`（`__NR_sigaltstack`=132 + `SA_ONSTACK`）**之后，`ucontext` 就正常了：
+  报告从 `fault=cd05a401dd8a2309`（垃圾）变成 **`fault=0 x0=0`** —— 即
+  **空指针解引用**，就崩在 `property_init()` 里 `mkdir(kPropertyAreaDir)` 之后、
+  写任何 `properties_serial`/上下文文件之前。
+- 这与上下文文件内容**无关**：用设备上真实的
+  `/system/etc/selinux/plat_property_contexts`（1351 行，85884 字节，已拷到 `/tmp/plat_pc`）
+  与空文件，崩溃点完全一致。
+
+顺带修掉一个真实 ABI 缺陷：我们合成的所有 `std::string`（`Join`/`Trim`/`Basename`/
+`Dirname`/`fmt::vformat`）原来把 `cap` 写成偶数，而 libc++ 用 `cap & 1` 判断 long 模式——
+偶数 cap 会被当成**短字符串**解释，`size()` 变成堆指针的低字节（最大 255），
+随后就是越界读。现在统一 `cap = (len + 1) | 1`，且 `Join` 也走同一个构造函数。
+
+**这条没有结论，不要当成已解决。** 下一步应该是把这个 null 指针找出来（谁返回了 nullptr），
+而不是继续猜。
 
 ## 5. 所以容器的启动栈是
 

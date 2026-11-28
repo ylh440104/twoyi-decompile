@@ -22,6 +22,10 @@
 
 #define EXPORT(name) __asm__(name)
 
+/* Build a long-mode libc++ string in *sret. Declared here because several
+ * shims above its definition need it; the definition documents the layout. */
+static void si_make_string(void *sret, const char *src, unsigned long len);
+
 /* ---------------------------------------------------------------- libbase -- */
 
 /* android::base::Join(vector<string> const&, char|const char*) -> std::string.
@@ -36,8 +40,7 @@ void si_join_char(void *sret, const void *vec, long sep)
 {
     (void)vec;
     (void)sep;
-    unsigned char *p = (unsigned char *)sret;
-    for (int i = 0; i < 24; i++) p[i] = 0;
+    si_make_string(sret, "", 0);
 }
 
 void si_join_str(void *sret, const void *vec, const char *sep)
@@ -46,8 +49,7 @@ void si_join_str(void *sret, const void *vec, const char *sep)
 {
     (void)vec;
     (void)sep;
-    unsigned char *p = (unsigned char *)sret;
-    for (int i = 0; i < 24; i++) p[i] = 0;
+    si_make_string(sret, "", 0);
 }
 
 /* android::base::WriteStringToFd(string_view, borrowed_fd) -> bool. Real. */
@@ -98,7 +100,7 @@ void si_fmt_vformat(void *sret, const char *fmt, unsigned long len, ...)
     buf[len] = 0;
     *data = buf;
     *size = len;
-    *cap = (len + 1) & ~1UL;
+    *cap = (len + 1) | 1UL;
 }
 
 /* -------------------------------------------------------- libprocessgroup -- */
@@ -262,7 +264,7 @@ void si_basename(void *sret, const char *p, unsigned long n)
     buf[len] = 0;
     *data = buf;
     *size = len;
-    *cap = (len + 1) & ~1UL;
+    *cap = (len + 1) | 1UL;
 }
 
 const char si_vendorsupport_stub[] = "sixiang-libvendorsupport-stub";
@@ -292,7 +294,7 @@ void si_dirname(void *sret, const char *p, unsigned long n)
     buf[len] = 0;
     *data = buf;
     *size = len;
-    *cap = (len + 1) & ~1UL;
+    *cap = (len + 1) | 1UL;
 }
 
 /* libvendorsupport's own entry points: no vendor data in the container. */
@@ -338,7 +340,7 @@ static void si_make_string(void *sret, const char *src, unsigned long len)
     buf[len] = 0;
     *data = buf;
     *size = len;
-    *cap = (len + 1) & ~1UL;
+    *cap = (len + 1) | 1UL;
 }
 
 static int si_is_trim(char c)
@@ -521,6 +523,37 @@ static void si_report(int sig, void *pc, void *lr, void *sp)
     }
 }
 
+struct k_stack {
+    void *ss_sp;
+    int ss_flags;
+    unsigned long ss_size;
+};
+
+static long si_sigaltstack(const struct k_stack *ss)
+{
+    register long x8 __asm__("x8");
+    register long x0 __asm__("x0");
+    register long x1 __asm__("x1");
+    x8 = 132;                                        /* __NR_sigaltstack */
+    x0 = (long)ss;
+    x1 = 0;
+    __asm__ volatile("svc #0" : "+r"(x0) : "r"(x1), "r"(x8) : "memory");
+    return x0;
+}
+
+/* The crash we are chasing may be a stack overflow, in which case the kernel
+ * cannot even build a signal frame on the faulting stack and the handler gets a
+ * bogus ucontext. A dedicated signal stack removes that failure mode. */
+static void si_altstack(void)
+{
+    static unsigned char alt[64 * 1024] __attribute__((aligned(16)));
+    struct k_stack ss;
+    ss.ss_sp = alt;
+    ss.ss_flags = 0;
+    ss.ss_size = sizeof alt;
+    si_sigaltstack(&ss);
+}
+
 static void si_dump_maps(void)
 {
     int in = open("/proc/self/maps", O_RDONLY);
@@ -577,9 +610,11 @@ __attribute__((constructor)) static void si_ctor(void)
 {
     struct k_sigaction sa;
     sa.handler = (void *)si_handler;
-    sa.flags = 4 /* SA_SIGINFO */ | 0x80000000 /* SA_RESETHAND */;
+    sa.flags = 4 /* SA_SIGINFO */ | 0x80000000 /* SA_RESETHAND */ |
+               0x08000000 /* SA_ONSTACK */;
     sa.restorer = 0;
     sa.mask = 0;
+    si_altstack();
     long r1 = si_rt_sigaction(11, &sa);   /* SIGSEGV */
     long r2 = si_rt_sigaction(7, &sa);    /* SIGBUS  */
     long r3 = si_rt_sigaction(4, &sa);    /* SIGILL  */
