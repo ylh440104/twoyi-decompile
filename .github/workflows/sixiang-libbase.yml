@@ -44,13 +44,13 @@ jobs:
           CXX=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang++
           LOG=sixiang/rom/out/build.log
           set +e
-          "$CXX" -O2 -fPIC -shared -std=c++17 -static-libstdc++ \
+          "$CXX" -O2 -fPIC -shared -std=c++17 -stdlib=libc++ \
               -o sixiang/rom/out/libbase.so sixiang/rom/libbase_shim.cpp 2>&1 | tee "$LOG"
           rc=${PIPESTATUS[0]}
           set -e
           { ls -l sixiang/rom/out/libbase.so 2>/dev/null
             "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only \
-                sixiang/rom/out/libbase.so 2>/dev/null | grep -c 'base4Join' || true
+                sixiang/rom/out/libbase.so 2>/dev/null | grep 'base4Join' || true
           } >> "$LOG" 2>&1 || true
           tail -20 "$LOG"
           exit $rc
