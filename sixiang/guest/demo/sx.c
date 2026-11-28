@@ -931,7 +931,16 @@ static void binder_raw_probe(void)
     n = (int)put_s16(p, (size_t)n, "activity");
     hexenc_(p, n, hx, (int)sizeof hx);
     wline(g_ctl, "btxn sm 2 %s\n", hx);
-    logf_("wms", "binder: 2 个原始 parcel 事务已交给宿主（listServices / checkService）");
+
+    /* A code servicemanager cannot know: if this one comes back as -74
+     * (UNKNOWN_TRANSACTION) then the transport is proven and only the AIDL
+     * envelope for the real methods is left. */
+    n = 0;
+    n = (int)put_u32(p, (size_t)n, 0);
+    n = (int)put_s16(p, (size_t)n, "android.os.IServiceManager");
+    hexenc_(p, n, hx, (int)sizeof hx);
+    wline(g_ctl, "btxn sm 65535 %s\n", hx);
+    logf_("wms", "binder: 3 个原始 parcel 事务已交给宿主（listServices / checkService / 假 code）");
 }
 
 static void binder_reply(char *line)
@@ -949,6 +958,18 @@ static void binder_reply(char *line)
     logf_("wms", "binder relay: %d B 回报（首字节 %02x %02x %02x %02x）", n,
           n > 0 ? buf[0] : 0, n > 1 ? buf[1] : 0, n > 2 ? buf[2] : 0,
           n > 3 ? buf[3] : 0);
+    if (n == 4) {
+        uint32_t st = 0;
+        memcpy(&st, buf, 4);
+        if (st == 0xffffffb6u) {
+            logf_("wms", "binder: UNKNOWN_TRANSACTION —— parcel 已到真实 servicemanager");
+            return;
+        }
+        if (st == 0x80000001u) {
+            logf_("wms", "binder: BAD_TYPE —— 真实节点拒了我们的 AIDL 信封");
+            return;
+        }
+    }
 
     /* listServices() replies with a String16 vector. Depending on the AIDL
      * version it starts at offset 0 or after a status word, so try both. */

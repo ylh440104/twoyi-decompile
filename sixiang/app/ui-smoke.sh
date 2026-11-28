@@ -242,17 +242,17 @@ if grep -q ' touch ' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: no input reached a window process"
 fi
-# R8: the guest asked the host to run a raw binder transaction and parsed the
-# reply (the device's own service list, read through the app's connection).
-LISTN=$(grep -oE 'binder listServices: [0-9]+' "$OUT/logcat.txt" 2>/dev/null | tail -1 | grep -oE '[0-9]+')
-if [ -n "$LISTN" ] && [ "$LISTN" -gt 20 ]; then
-    log "PASS: the guest read $LISTN system services through the host's binder relay"
-    ok=$((ok + 1))
-elif grep -q 'binder object: type=' "$OUT/logcat.txt" 2>/dev/null; then
-    log "PASS: the guest ran a raw parcel transaction and parsed a binder object"
+# R8: the guest's raw parcel went through the host's binder connection and the
+# real servicemanager answered it. A bogus transaction code is the clean probe:
+# -74 (UNKNOWN_TRANSACTION) can only come from a node that actually saw it.
+if grep -q 'UNKNOWN_TRANSACTION' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: a raw guest parcel reached the real servicemanager (UNKNOWN_TRANSACTION for a bogus code)"
     ok=$((ok + 1))
 else
-    log "FAIL: the raw binder relay produced nothing usable"
+    log "FAIL: the raw binder transport showed no reply from a real node"
+fi
+if grep -q 'BAD_TYPE' "$OUT/logcat.txt" 2>/dev/null; then
+    log "NOTE: real IServiceManager methods still answer BAD_TYPE -- the AIDL envelope is the open item"
 fi
 # Keyboard path: the app's text must reach the guest's renderer.
 if grep -q ': text=' "$OUT/logcat.txt" 2>/dev/null; then

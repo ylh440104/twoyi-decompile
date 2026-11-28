@@ -301,7 +301,7 @@ adb install -r sixiang/app/dist/SiXiang.apk
 | R5 | 画面通道换成 buffer 队列（socket + fd 传递） | ✅ 宿主建两个缓冲文件 → `LocalSocket.setFileDescriptorsForSend` 用 `SCM_RIGHTS` 把 fd 交给 guest → guest `recvmsg` 收 fd、`mmap`、画完通告 `frame <slot>` → 宿主贴图后回 `rel <slot>`。控制消息（tap/hit/focus）同一条 socket，不再有约定文件 |
 | R6 | guest `SurfaceFlinger` + `hwcomposer` shim | 🟡 **以我们自己的合成器实现**：`sx wms` 就是 guest 里的窗口服务器——每个客户端送一个 memfd surface，它做 z 序/焦点/裁剪/合成，写进宿主交给它的两个 buffer（`frame <slot>`）。AOSP `SurfaceFlinger` 仍跑不起来（需要 HWC2 HAL + gralloc + binder），这一点没有变 |
 | R7 | guest `init` → `zygote` → `system_server` 启动序列 | 🟡 **我们自己的 init 已经跑起来了**：`sx init` 读 `init.rc`、写属性、起服务表（`service wms sx wms`）、`waitpid` 监督并在退出后重生（连死 5 次则放弃）。实测进程树 `app → sx init → sx wms → sx app N`。AOSP 的 `init` 仍卡在库闭包（API 37 缺 `libvendorsupport.so`，见 `rom/init-probe.sh`），`zygote`/`system_server` 依赖它，仍未启动 |
-| R8 | `binder` / `servicemanager` 代理 | 🟡 **机制已验证**：guest 借 app 的 binder fd 只能拿到 `BINDER_VERSION`（事务回 `BR_DEAD_REPLY`）；改成「guest 发起 → 宿主用 `libbinder_ndk` 在自身上下文里执行」后，`relay: getService("activity") -> 有句柄`。任意 parcel 的 `transact()` 重放（system_server 的服务调用）尚未接 |
+| R8 | `binder` / `servicemanager` 代理 | 🟡 **传输层已通、信封未通**：guest 把原始 parcel 交给宿主，宿主在自己的 binder_proc 里 `BC_TRANSACTION`。实测：假 code → `-74 UNKNOWN_TRANSACTION`（证明 parcel 到了真实 servicemanager）；但 `getService/checkService/listServices` 一律 `BAD_TYPE`（AIDL 信封没过 `enforceInterface`，空 parcel 也一样）。实验矩阵和两个已修的 bug 见 §9；剩下的一步是用 `AIBinder_prepareTransaction` 导出 libbinder 自己的 parcel 头逐字节对比 |
 | R9 | `InputFlinger` 注入（真实触摸事件进 guest 输入栈） | 🟡 **以我们自己的输入分发实现**：宿主把原始触摸点送进 `sx wms`，它按 z 序命中窗口、处理标题栏/关闭框/任务条/状态栏，再把窗口内坐标以 `input <type> <x> <y>` 派发给那个窗口进程（`app: PAINT touch 94,70`）。文本键盘走同一路。AOSP `InputFlinger`/`InputReader`（evdev）仍未接 |
 
 **为什么 R5–R9 不是这一轮能完成的**：R7 依赖一份打过补丁的 guest ROM（twoyi 自己
@@ -451,3 +451,33 @@ letterbox 在中间的一块 320×568。之前那轮就是用固定设备坐标�
 本身——它们要的是打过补丁的 guest ROM，不是这段代码再往前推一步。这一节交付的是
 它们在容器里**对应的那一层**：服务表与监督、合成与窗口管理、输入分发，而且是按
 「进程 + surface + IPC」的形状做的，不是画布上的假窗口。
+
+## 9. R8 的实测矩阵（本机探针，不经过 CI）
+
+这一节是把「任意 parcel 重放」从口号变成数据：`/dev/binder` 在这台手机上直接可开（终端本身
+就是 `untrusted_app`），所以下面每一条都是几秒钟跑出来的，不是推测。
+
+| 实验 | 结果 | 说明 |
+|---|---|---|
+| `open /dev/binder` + `BINDER_VERSION` + `mmap(1MB)` | 全成功，`version=8` | 宿主侧连接可用 |
+| 首次直接用 `write_size = 命令 + parcel` | `ioctl` 返回 **EINVAL** | 内核把 parcel 当成第二条命令解析 —— 这是个真 bug，已修 |
+| 改成 `write_size = 命令头` | 收到 `BR_REPLY` | 传输通了 |
+| transaction code = `0xFFFF`（不可能存在的 code） | 回复 4 字节 `b6 ff ff ff` = **-74 UNKNOWN_TRANSACTION** | **parcel 真到了 servicemanager**，否则不会有这个答复 |
+| code 1/2/4（getService / checkService / listServices）+ 正确 token | 回复 4 字节 `01 00 00 80` = **BAD_TYPE** | 真实方法被 `enforceInterface` 挡在解析之前 |
+| 换 5 种描述符（含错误描述符） | 全部 BAD_TYPE | 说明不是「描述符拼错」这一层 |
+| `data_size = 0`（空 parcel） | 同样 BAD_TYPE | 印证上面的判断：失败发生在读数据之前 |
+| 前置 4 字节保留字 / `TF_ACCEPT_FDS` | 同样 BAD_TYPE | 不是这两种线格式 |
+
+结论写在验收表里：**传输层通过**（guest 的原始 parcel 由宿主在自己的 binder_proc 里发出，
+真实节点会答复），**AIDL 信封未通过**（真实方法回 BAD_TYPE）。下一步不是猜，而是导出参照：
+用 `AIBinder_prepareTransaction` 让 libbinder 自己构造一个同接口的 parcel，把头部逐字节打印
+出来对差——这件事只能跑在设备上，所以留在下一轮。
+
+顺带修掉的两个真 bug 也值得记下来，因为它们解释了之前 CI 上的两个假象：
+
+- `write_size` 把 parcel 算进去了 → `-EINVAL`（不是权限问题）；
+- `BR_REPLY` 用了 `_IOW`，正确值是 `_IOR('r', 3, struct binder_transaction_data)`，否则
+  永远匹配不上，读到的字节会被当成命令继续解析。
+
+guest 侧 `sx` 里同样的两个错误也一并修了。
+

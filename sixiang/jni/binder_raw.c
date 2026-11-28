@@ -77,8 +77,8 @@ struct ptr_cookie {
 /* Read-side commands. The ones that carry a struct encode its size in the
  * ioctl number, so a hand-written 0x7203 would never match BR_REPLY. */
 #define BR_ERROR _IOR('r', 0, int32_t)
-#define BR_TRANSACTION _IOW('r', 2, struct btd)
-#define BR_REPLY _IOW('r', 3, struct btd)
+#define BR_TRANSACTION _IOR('r', 2, struct btd)
+#define BR_REPLY _IOR('r', 3, struct btd)
 #define BR_DEAD_REPLY _IO('r', 5)
 #define BR_TRANSACTION_COMPLETE _IO('r', 6)
 #define BR_INCREFS _IOW('r', 7, struct ptr_cookie)
@@ -238,7 +238,9 @@ static int txn_locked(int handle, int code, const uint8_t *in, int in_len,
 
     struct bwr b;
     memset(&b, 0, sizeof b);
-    b.write_size = head + (uint64_t)(in_len > 0 ? in_len : 0);
+    /* Only the command stream goes in write_size. Counting the parcel as well
+     * makes the kernel parse it as a second command and fail with EINVAL. */
+    b.write_size = head;
     b.write_buffer = (bptr_t)(uintptr_t)wb;
     b.read_size = sizeof g_rbuf;
     b.read_buffer = (bptr_t)(uintptr_t)g_rbuf;
