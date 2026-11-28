@@ -649,6 +649,8 @@ static int g_pending_fd = -1;
 static int g_binder_fd = -1;
 
 static int g_focus = -1;             /* focused window index */
+static int g_drag_win = -1;          /* window being dragged, if any */
+static int g_drag_dx, g_drag_dy;     /* finger offset inside that window */
 static int g_desk;                   /* 1 = windows rolled up, desktop visible */
 static int g_tile = -1;              /* highlighted tile (recents) */
 static char g_input[24];
@@ -746,9 +748,17 @@ static int nwin(void)
 
 static void report_windows(void)
 {
-    int f = g_focus;
-    const char *t = (f >= 0 && f < MAXWIN && g_cl[f].used) ? g_cl[f].title : "-";
-    wline(g_ctl, "win %d %s\n", nwin(), t);
+    char buf[192];
+    int k = 0, n = 0, focus_i = -1;
+    buf[0] = 0;
+    for (int i = 0; i < MAXWIN; i++) {
+        if (!g_cl[i].used) continue;
+        if (i == g_focus) focus_i = n;
+        if (k < (int)sizeof buf - 24)
+            k += snprintf(buf + k, sizeof buf - (size_t)k, " %s", g_cl[i].title);
+        n++;
+    }
+    wline(g_ctl, "win %d %d%s\n", n, n ? focus_i : -1, buf);
 }
 
 static void win_remove(int i, const char *why)
@@ -1332,11 +1342,63 @@ static void input_tap(int x, int y)
     }
 }
 
+/* Drag moves a window by its title bar: down anywhere on the bar arms it,
+ * motion repositions, up ends it. A press-and-release without motion is a tap,
+ * which the app sends as well -- focusing twice is harmless. */
+static void input_drag(int phase, int x, int y)
+{
+    if (phase == 0) {
+        int i = win_at(x, y);
+        if (i < 0 || !g_cl[i].used) return;
+        struct client *w = &g_cl[i];
+        if (y >= w->y) return;                   /* not on the title bar */
+        win_focus(i);
+        g_drag_win = i;
+        g_drag_dx = x - w->x;
+        g_drag_dy = y - w->y;
+        logf_("wms", "drag start window %d '%s'", i, w->title);
+    } else if (phase == 1) {
+        if (g_drag_win < 0 || !g_cl[g_drag_win].used) return;
+        struct client *w = &g_cl[g_drag_win];
+        int nx = x - g_drag_dx, ny = y - g_drag_dy;
+        if (nx < -w->w / 2) nx = -w->w / 2;
+        if (nx > g_w - w->w / 2) nx = g_w - w->w / 2;
+        if (ny < g_hh + TITLE_H) ny = g_hh + TITLE_H;
+        if (ny > g_h - g_dock - TITLE_H) ny = g_h - g_dock - TITLE_H;
+        w->x = nx;
+        w->y = ny;
+    } else if (phase == 2) {
+        if (g_drag_win >= 0 && g_cl[g_drag_win].used)
+            logf_("wms", "window %d '%s' moved to %d,%d", g_drag_win,
+                  g_cl[g_drag_win].title, g_cl[g_drag_win].x, g_cl[g_drag_win].y);
+        g_drag_win = -1;
+    }
+}
+
+/* Switch to the i-th open window (the app's task switcher). */
+static void focus_task(int n)
+{
+    int j = 0;
+    for (int i = 0; i < MAXWIN; i++) {
+        if (!g_cl[i].used) continue;
+        if (j == n) {
+            win_focus(i);
+            return;
+        }
+        j++;
+    }
+}
+
 static void host_line(char *line, int *dirty)
 {
     if (strncmp(line, "tap ", 4) == 0) {
         int x = -1, y = -1, seq = 0;
         if (sscanf(line + 4, "%d %d %d", &x, &y, &seq) == 3) input_tap(x, y);
+    } else if (strncmp(line, "drag ", 5) == 0) {
+        int ph = -1, x = 0, y = 0;
+        if (sscanf(line + 5, "%d %d %d", &ph, &x, &y) == 3) input_drag(ph, x, y);
+    } else if (strncmp(line, "task ", 5) == 0) {
+        focus_task(atoi(line + 5));
     } else if (strncmp(line, "focus ", 6) == 0) {
         g_tile = atoi(line + 6);
         *dirty = 1;

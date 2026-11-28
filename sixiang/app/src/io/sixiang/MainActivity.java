@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
     private EditText input;
     private FrameView screen;
     private LinearLayout recents;
+    private LinearLayout tasks;
     private TextView recentsEmpty;
 
     private volatile boolean busy;
@@ -163,6 +164,10 @@ public class MainActivity extends Activity {
             public void onTap(int gx, int gy) {
                 onGuestTap(gx, gy);
             }
+
+            public void onDrag(int phase, int gx, int gy) {
+                if (toGuest != null) send("drag " + phase + " " + gx + " " + gy);
+            }
         });
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
@@ -186,6 +191,25 @@ public class MainActivity extends Activity {
         rh.addView(recents);
         recentRow.addView(rh, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        LinearLayout taskRow = new LinearLayout(this);
+        taskRow.setOrientation(LinearLayout.HORIZONTAL);
+        taskRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView tlab = new TextView(this);
+        tlab.setText("任务");
+        tlab.setTextSize(10);
+        tlab.setTextColor(0xFF8A9AA6);
+        taskRow.addView(tlab);
+
+        tasks = new LinearLayout(this);
+        tasks.setOrientation(LinearLayout.HORIZONTAL);
+        HorizontalScrollView th = new HorizontalScrollView(this);
+        th.setHorizontalScrollBarEnabled(false);
+        th.addView(tasks);
+        taskRow.addView(th, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(taskRow);
 
         recentsEmpty = new TextView(this);
         recentsEmpty.setText("（还没有启动过 guest 程序）");
@@ -652,8 +676,12 @@ public class MainActivity extends Activity {
                 String[] p = line.trim().split("\\s+");
                 if (p.length >= 2) onLaunch(Integer.parseInt(p[1]), p.length > 2 ? p[2] : "");
             } else if (line.startsWith("win ")) {
-                String[] p = line.trim().split("\\s+", 3);
-                setTasks(Integer.parseInt(p[1]), p.length > 2 ? p[2] : "-");
+                String[] p = line.trim().split("\\s+", 4);
+                int n = Integer.parseInt(p[1]);
+                int focus = p.length > 2 ? Integer.parseInt(p[2]) : -1;
+                String[] titles = (p.length > 3 && p[3].length() > 0)
+                        ? p[3].split("\\s+") : new String[0];
+                setTasks(n, focus, titles);
             } else if (line.startsWith("btxn ")) {
                 onBinderTxn(line.substring(5).trim());
             } else {
@@ -801,11 +829,27 @@ public class MainActivity extends Activity {
     }
 
     /** The guest's window list, as the window server reports it. */
-    private void setTasks(final int n, final String top) {
+    private void setTasks(final int n, final int focus, final String[] titles) {
         ui.post(new Runnable() {
             public void run() {
+                String top = (focus >= 0 && focus < titles.length) ? titles[focus] : "-";
                 if (n <= 0) status.setText("容器 · 桌面");
                 else status.setText("窗口 " + n + " · " + top);
+                if (tasks == null) return;
+                tasks.removeAllViews();
+                for (int i = 0; i < n && i < titles.length && i < 4; i++) {
+                    Button chip = new Button(MainActivity.this);
+                    chip.setText(titles[i]);
+                    chip.setTextSize(10);
+                    chip.setAlpha(i == focus ? 1f : 0.55f);
+                    chip.setTag(Integer.valueOf(i));
+                    chip.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) {
+                            send("task " + ((Integer) v.getTag()).intValue());
+                        }
+                    });
+                    tasks.addView(chip);
+                }
             }
         });
     }
@@ -963,6 +1007,8 @@ public class MainActivity extends Activity {
     /** Notification from the screen view: a tap in guest pixel coordinates. */
     interface TapListener {
         void onTap(int gx, int gy);
+
+        void onDrag(int phase, int gx, int gy);
     }
 
     /** Shows the guest's framebuffer; owns no geometry decisions. */
@@ -1034,19 +1080,49 @@ public class MainActivity extends Activity {
             c.drawBitmap(bmp, null, dst, paint);
         }
 
+        private float downX, downY;
+        private boolean moved;
+
+        private int guestX(MotionEvent e) {
+            float s = scale();
+            return s <= 0 ? -1 : (int) ((e.getX() - (getWidth() - fbW * s) / 2f) / s);
+        }
+
+        private int guestY(MotionEvent e) {
+            float s = scale();
+            return s <= 0 ? -1 : (int) ((e.getY() - (getHeight() - fbH * s) / 2f) / s);
+        }
+
         @Override
         public boolean onTouchEvent(MotionEvent e) {
-            if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                float s = scale();
-                if (s <= 0) return false;
-                int gx = (int) ((e.getX() - (getWidth() - fbW * s) / 2f) / s);
-                int gy = (int) ((e.getY() - (getHeight() - fbH * s) / 2f) / s);
-                if (listener != null && gx >= 0 && gx < fbW && gy >= 0 && gy < fbH) {
-                    listener.onTap(gx, gy);
+            if (listener == null) return super.onTouchEvent(e);
+            int gx = guestX(e), gy = guestY(e);
+            if (gx < 0 || gx >= fbW || gy < 0 || gy >= fbH) return super.onTouchEvent(e);
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = e.getX();
+                    downY = e.getY();
+                    moved = false;
+                    listener.onDrag(0, gx, gy);
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    float slop = 8 * getResources().getDisplayMetrics().density;
+                    if (!moved
+                            && Math.hypot(e.getX() - downX, e.getY() - downY) > slop)
+                        moved = true;
+                    if (moved) listener.onDrag(1, gx, gy);
                     return true;
                 }
+                case MotionEvent.ACTION_UP:
+                    listener.onDrag(2, gx, gy);
+                    if (!moved) listener.onTap(gx, gy);
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    listener.onDrag(2, gx, gy);
+                    return true;
+                default:
+                    return true;
             }
-            return super.onTouchEvent(e);
         }
     }
 

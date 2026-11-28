@@ -152,9 +152,18 @@ if [ -n "$S" ] && [ -n "$L" ] && [ -n "$T" ]; then
         log "tap guest($1,$2) -> device($x,$y)"
         adb shell input tap "$x" "$y" >>"$LOG" 2>&1
     }
+    swipeg() {
+        x1=$(awk -v s="$S" -v o="$L" -v g="$1" 'BEGIN{printf "%d", o + g*s}')
+        y1=$(awk -v s="$S" -v o="$T" -v g="$2" 'BEGIN{printf "%d", o + g*s}')
+        x2=$(awk -v s="$S" -v o="$L" -v g="$3" 'BEGIN{printf "%d", o + g*s}')
+        y2=$(awk -v s="$S" -v o="$T" -v g="$4" 'BEGIN{printf "%d", o + g*s}')
+        log "swipe guest($1,$2)->($3,$4) device($x1,$y1)->($x2,$y2)"
+        adb shell input swipe "$x1" "$y1" "$x2" "$y2" 500 >>"$LOG" 2>&1
+    }
     tapg 44 72; sleep 3      # tile 0 -> a window app (its own guest process)
     tapg 100 100; sleep 2    # inside that window -> input reaches that process
-    tapg 216 40; sleep 2     # the window's close box
+    swipeg 30 40 30 150; sleep 2   # drag the window by its title bar
+    tapg 216 150; sleep 2    # the window's close box (it moved down)
     tapg 121 72; sleep 3     # tile 1 -> a second window
 else
     log "!! no view geometry in logcat; falling back to fixed device taps"
@@ -254,6 +263,13 @@ fi
 if grep -q 'BAD_TYPE' "$OUT/logcat.txt" 2>/dev/null; then
     log "NOTE: real IServiceManager methods still answer BAD_TYPE -- the AIDL envelope is the open item"
 fi
+# Window manager: dragging a title bar must actually move the window.
+if grep -q 'moved to' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: dragging a window's title bar moved it in the guest"
+    ok=$((ok + 1))
+else
+    log "FAIL: the window did not move (no drag)"
+fi
 # Keyboard path: the app's text must reach the guest's renderer.
 if grep -q ': text=' "$OUT/logcat.txt" 2>/dev/null; then
     log "PASS: typed text reached the guest"
@@ -261,5 +277,5 @@ if grep -q ': text=' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: typed text never reached the guest"
 fi
-[ "$ok" = "8" ] && exit 0
+[ "$ok" = "9" ] && exit 0
 exit 1

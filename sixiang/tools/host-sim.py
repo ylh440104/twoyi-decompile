@@ -36,6 +36,8 @@ def main():
     ap.add_argument("--fps", type=int, default=20)
     ap.add_argument("--tap", action="append", default=[])
     ap.add_argument("--close", action="append", default=[], help="seconds: send close")
+    ap.add_argument("--drag", action="append", default=[],
+                    help="seconds:x1,y1:x2,y2 -- drag a title bar")
     ap.add_argument("--keys", default="HELLO")
     ap.add_argument("--ppm", default="")
     ap.add_argument("--seconds", type=float, default=12.0)
@@ -63,6 +65,14 @@ def main():
             for t in args.tap]
     tap_i = 0
     closes = sorted(float(c) for c in args.close)
+    drags = []
+    for d in args.drag:
+        when, a, b = d.split(":")
+        x1, y1 = (int(v) for v in a.split(","))
+        x2, y2 = (int(v) for v in b.split(","))
+        drags.append((float(when), x1, y1, x2, y2))
+    drags.sort()
+    drag_i = 0
     close_i = 0
     t0 = time.time()
     frames = 0
@@ -148,6 +158,20 @@ def main():
             except OSError:
                 break
             close_i += 1
+
+        if sent_slots and drag_i < len(drags) and now >= drags[drag_i][0]:
+            _, x1, y1, x2, y2 = drags[drag_i]
+            print("host: drag (%d,%d) -> (%d,%d)" % (x1, y1, x2, y2), flush=True)
+            try:
+                conn.sendall(("drag 0 %d %d\n" % (x1, y1)).encode())
+                for k in range(1, 5):
+                    conn.sendall(("drag 1 %d %d\n"
+                                  % (x1 + (x2 - x1) * k // 4,
+                                     y1 + (y2 - y1) * k // 4)).encode())
+                conn.sendall(("drag 2 %d %d\n" % (x2, y2)).encode())
+            except OSError:
+                break
+            drag_i += 1
 
         if args.ppm and not ppm_written and now > 3.0:
             snap = bytes(maps[0])
