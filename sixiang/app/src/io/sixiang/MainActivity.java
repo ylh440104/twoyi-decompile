@@ -209,7 +209,11 @@ public class MainActivity extends Activity {
         th.addView(tasks);
         taskRow.addView(th, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(taskRow);
+        /* Fixed height: chips appear when a window opens, and if this row grew
+         * at that moment the guest surface would shrink under the finger --
+         * which also invalidates any cached tap geometry. */
+        root.addView(taskRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) (34 * d)));
 
         recentsEmpty = new TextView(this);
         recentsEmpty.setText("（还没有启动过 guest 程序）");

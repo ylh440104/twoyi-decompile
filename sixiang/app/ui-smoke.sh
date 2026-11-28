@@ -162,6 +162,14 @@ if [ -n "$S" ] && [ -n "$L" ] && [ -n "$T" ]; then
     }
     tapg 44 72; sleep 3      # tile 0 -> a window app (its own guest process)
     tapg 100 100; sleep 2    # inside that window -> input reaches that process
+    # Re-read the geometry: the shell around the guest surface can change size
+    # after the first window (a task chip appears), and a stale transform makes
+    # every later tap land somewhere else.
+    GEOM=$(adb logcat -d -s SiXiang:V 2>/dev/null | grep -o 'view: s=[0-9.]* l=[0-9]* t=[0-9]*' | tail -1)
+    S=$(echo "$GEOM" | tr ' ' '\n' | sed -n 's/^s=//p')
+    L=$(echo "$GEOM" | tr ' ' '\n' | sed -n 's/^l=//p')
+    T=$(echo "$GEOM" | tr ' ' '\n' | sed -n 's/^t=//p')
+    log "geometry before drag: ${GEOM:-<none>}"
     swipeg 30 40 30 150; sleep 2   # drag the window by its title bar
     tapg 216 150; sleep 2    # the window's close box (it moved down)
     tapg 121 72; sleep 3     # tile 1 -> a second window
