@@ -104,14 +104,15 @@ static int ensure_open(void)
     int fd = open("/dev/binder", O_RDWR | O_CLOEXEC);
     if (fd < 0) {
         fprintf(stderr, "sixiang_binder: open /dev/binder: %s\n", strerror(errno));
-        return -errno;
+        return -1000 - errno;
     }
     struct binder_version_probe v;
     v.protocol_version = 0;
     if (ioctl(fd, BINDER_VERSION, &v) != 0) {
         fprintf(stderr, "sixiang_binder: BINDER_VERSION: %s\n", strerror(errno));
+        int e = -2000 - errno;
         close(fd);
-        return -errno;
+        return e;
     }
     uint32_t max = 0;
     ioctl(fd, BINDER_SET_MAX_THREADS, &max);
@@ -123,8 +124,9 @@ static int ensure_open(void)
                      MAP_PRIVATE | MAP_NORESERVE, fd, 0);
     if (map == MAP_FAILED) {
         fprintf(stderr, "sixiang_binder: mmap /dev/binder: %s\n", strerror(errno));
+        int e = -3000 - errno;
         close(fd);
-        return -errno;
+        return e;
     }
     fprintf(stderr, "sixiang_binder: raw fd=%d protocol=%d map=%p\n", fd,
             v.protocol_version, map);
@@ -178,7 +180,7 @@ static int handle_read(size_t n, uint8_t *out, int out_cap, int *out_len)
             off += 8;
             break;
         case BR_REPLY: {
-            if (off + sizeof(struct btd) > n) return -20;
+            if (off + sizeof(struct btd) > n) return -4020;
             struct btd tr;
             memcpy(&tr, g_rbuf + off, sizeof tr);
             off += sizeof tr;
@@ -201,7 +203,7 @@ static int handle_read(size_t n, uint8_t *out, int out_cap, int *out_len)
         case BR_TRANSACTION: {
             /* Nothing should call into us (we publish no node); free the
              * buffer so the driver does not leak it and keep going. */
-            if (off + sizeof(struct btd) > n) return -22;
+            if (off + sizeof(struct btd) > n) return -4022;
             struct btd tr;
             memcpy(&tr, g_rbuf + off, sizeof tr);
             off += sizeof tr;
@@ -210,7 +212,7 @@ static int handle_read(size_t n, uint8_t *out, int out_cap, int *out_len)
         }
         default:
             fprintf(stderr, "sixiang_binder: unexpected cmd 0x%x\n", cmd);
-            return -23;
+            return -4023;
         }
     }
     return -4;
@@ -245,13 +247,15 @@ static int txn_locked(int handle, int code, const uint8_t *in, int in_len,
     int rounds = 0;
     for (;;) {
         if (ioctl(g_fd, BINDER_WRITE_READ, &b) != 0) {
-            rc = -errno;
+            int e = errno;
+            fprintf(stderr, "sixiang_binder: WRITE_READ: %s\n", strerror(e));
+            rc = -5000 - e;
             break;
         }
         rc = handle_read((size_t)b.read_consumed, out, out_cap, out_len);
         if (rc != -4) break;
         if (++rounds > 8) {
-            rc = -24;
+            rc = -5008;
             break;
         }
         /* the transaction is in flight: wait for BR_REPLY with write_size 0 */
@@ -377,4 +381,13 @@ Java_io_sixiang_BinderBridge_rawService(JNIEnv *env, jclass cls, jstring jname)
             name, rc, out_len, handle);
     (*env)->ReleaseStringUTFChars(env, jname, name);
     return handle;
+}
+
+/* Lets Java log the exact step that fails, since app stderr is not in logcat. */
+JNIEXPORT jint JNICALL
+Java_io_sixiang_BinderBridge_selfCheck(JNIEnv *env, jclass cls)
+{
+    (void)env;
+    (void)cls;
+    return (jint)ensure_open();
 }

@@ -517,6 +517,10 @@ public class MainActivity extends Activity {
         try {
             ensureServer();
 
+            if (BinderBridge.load()) {
+                int sc = BinderBridge.selfCheck();
+                say("binder raw: " + (sc == 0 ? "已打开并 mmap" : "失败 step=" + sc));
+            }
             File bin = new File(guestDir, "sx");
             copyAsset("sx", bin);
             File apps = new File(guestDir, "apps.txt");

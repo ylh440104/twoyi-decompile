@@ -46,6 +46,9 @@ final class BinderBridge {
     /** servicemanager GET_SERVICE; returns a handle in this process or < 0. */
     static native int rawService(String name);
 
+    /** 0 when the raw connection (open + version + mmap) is usable. */
+    static native int selfCheck();
+
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 
     static String hex(byte[] b, int n) {
