@@ -16,7 +16,7 @@
 | 签名 | `sixiang/keys/sixiang.jks`，alias `sixiang` |
 | 签名 SHA-256 | `26:12:5D:47:61:C9:BC:9E:11:43:D9:0B:CF:1F:D5:1B:39:8A:9C:EC:FF:82:B0:D8:D3:0F:D3:DD:C6:BD:F7:92` |
 | 内含 | `classes.dex`、`lib/arm64-v8a/libmini_loader.so`（bionic 静态，892 KB）、`assets/guest.zip`（Android 17 GSI 的 linker64/toybox/libc 等）、`assets/sx`（guest 用户态：init + 窗口服务器 + 窗口应用，一个二进制三种身份） |
-| 体积 / sha256 | 4,125,467 B / `547237410641a1f1b9e10f12bc26044e11579dd1536b9d5799834db27fd14e78` |
+| 体积 / sha256 | 4,133,659 B / `dfff3bc212daaea87cf1a8ba8032a192c98f8f25b0f776dae6c899b80e43e44f` |
 
 构建全部在 Actions：`.github/workflows/sixiang-apk.yml`（用 NDK 编 loader，再
 javac/d8/aapt2/zipalign/apksigner），产物与 `build.log`、`inspect.txt` 一起提交回仓库。
@@ -481,3 +481,20 @@ letterbox 在中间的一块 320×568。之前那轮就是用固定设备坐标�
 
 guest 侧 `sx` 里同样的两个错误也一并修了。
 
+**模拟器实测（CI run `46185129878`）**：8/8 全绿，新增的那条就是 R8 的传输证据：
+
+```
+PASS: a raw guest parcel reached the real servicemanager (UNKNOWN_TRANSACTION for a bogus code)
+NOTE: real IServiceManager methods still answer BAD_TYPE -- the AIDL envelope is the open item
+```
+
+guest 原文：
+
+```
+binder: probe 65535 sent (64 B parcel)
+binder: probe checkService sent (88 B parcel)
+binder: probe listServices sent (68 B parcel)
+btxn sm #65535 -> 4 B
+binder: UNKNOWN_TRANSACTION —— parcel 已到真实 servicemanager
+binder: BAD_TYPE —— 真实节点拒了我们的 AIDL 信封
+```
