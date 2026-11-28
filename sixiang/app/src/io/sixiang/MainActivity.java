@@ -120,6 +120,8 @@ public class MainActivity extends Activity {
     private boolean sysOn;
     private int svcCount;
     private StringBuilder svcBuf;
+    private StringBuilder propBuf;
+    private int propCount;
 
     private LocalServerSocket server;
     private LocalSocket conn;
@@ -276,8 +278,11 @@ public class MainActivity extends Activity {
                 sysOn = !sysOn;
                 sysPanel.setVisibility(sysOn ? View.VISIBLE : View.GONE);
                 if (sysOn) {
-                    sysPanel.setText("查询容器服务…");
+                    sysPanel.setText("查询容器服务与属性…");
+                    svcCount = 0;
+                    propCount = 0;
                     send("svcs");
+                    send("props");
                 }
             }
         }));
@@ -494,6 +499,23 @@ public class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    /* The panel shows what the container says about itself: its service table
+     * (from sx sm) and the properties its init set from init.rc. */
+    private void showSys() {
+        final StringBuilder sb = new StringBuilder();
+        sb.append("容器服务 ").append(svcCount).append(" 个\n");
+        if (svcBuf != null) sb.append(svcBuf);
+        sb.append("容器属性 ").append(propCount).append(" 条\n");
+        if (propBuf != null) sb.append(propBuf);
+        final String text = sb.toString();
+        ui.post(new Runnable() {
+            public void run() {
+                if (sysPanel != null) sysPanel.setText(text);
+            }
+        });
+        say("系统: " + svcCount + " 个服务 / " + propCount + " 条属性");
     }
 
     /* Attach the terminal to the guest's shell service. The guest keeps one
@@ -811,19 +833,22 @@ public class MainActivity extends Activity {
             } else if (line.startsWith("svc ")) {
                 svcCount = Integer.parseInt(line.substring(4).trim());
                 svcBuf = new StringBuilder();
-                svcBuf.append("容器服务 ").append(svcCount).append(" 个（实时来自 sx sm）\n");
             } else if (line.startsWith("svcitem ")) {
                 String[] p = line.trim().split("\\s+");
                 if (svcBuf != null && p.length >= 3)
                     svcBuf.append("  ").append(p[1]).append(" · pid ").append(p[2]).append("\n");
             } else if (line.startsWith("svcend")) {
-                final String text = (svcBuf != null) ? svcBuf.toString() : "容器服务 0 个\n";
-                ui.post(new Runnable() {
-                    public void run() {
-                        if (sysPanel != null) sysPanel.setText(text);
-                    }
-                });
-                say("系统: " + svcCount + " 个服务");
+                showSys();
+            } else if (line.startsWith("prop ")) {
+                propCount = Integer.parseInt(line.substring(5).trim());
+                propBuf = new StringBuilder();
+            } else if (line.startsWith("propitem ")) {
+                String[] p = line.trim().split("\\s+", 3);
+                if (propBuf != null && p.length >= 2)
+                    propBuf.append("  ").append(p[1]).append(" = ")
+                            .append(p.length > 2 ? p[2] : "").append("\n");
+            } else if (line.startsWith("propend")) {
+                showSys();
             } else if (line.startsWith("btxn ")) {
                 onBinderTxn(line.substring(5).trim());
             } else {

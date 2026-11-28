@@ -18,7 +18,7 @@
 | 被监督的第二个服务 `sx sh` 是**真的 `toybox sh`**：两个 pipe 接到它的 stdin/stdout，app 的「终端」通过 abstract socket `<wm>-sh` 直连 | CI `46199159436`（10/10 PASS，`PASS: the container shell service is live and attached`）；本机 `sx sh` + 客户端实测 `echo hello-from-container` / `pwd` 原样返回，client 断开后 shell 存活 |
 | 图标里的每个程序（toybox applet）**在自己的窗口里跑**：wms 把它的 stdout/stderr 重定向到文件，再起 `sx app 3 <file>` 用 guest 点阵字库把输出画进一个独立 surface；窗口体内上下拖动可滚动（带滚动条） | 本机整栈（真 wms + host-sim）实测：`wms: started toybox 'ls /'` → `wms: output window 'LS'` → `app: window 'LS' 244x154`；导出 ppm 采样窗口区 = 底色 `08 0c 10` 15097 px + 文字 `c8 f0 d0` 303 px；宿主收到 `win 1 0 LS`；拖动（30 行输出）→ `app: TEXT scroll 2/30 … 6/30` |
 | 窗口体内的手势**转发给窗口进程**（以前只处理标题栏拖动，体内动作被丢弃） | `wms: input_drag` → `input 0/1/2 <窗口内坐标>`，实测 `app: LS touch 74,100` → `74,82` → `74,65` |
-| 界面上有「系统」面板：点一下向 guest 要服务表（`svcs`），面板列出**名称 + pid**，数据来自 `sx sm` 而不是写死 | 本机整栈实测：`host: svcs` → `guest| svc 1` / `svcitem wms 17172` / `svcend` → `wms: service table: 1 entries`；宿主侧日志 `host: service table -> svcitem wms 17172` |
+| 界面上有「系统」面板：点一下向 guest 要服务表（`svcs`）与属性表（`props`），面板列出**名称 + pid** 与 **键 = 值**，数据来自 `sx sm` 与 `init` 写下的 `prop/` 而不是写死 | 本机整栈实测：`host: svcs` → `guest| svc 1` / `svcitem wms 17172` / `svcend`；`guest| prop 2` / `propitem ro.sixiang.build si-6` / `propend`；guest 日志 `wms: service table: 1 entries`、`wms: properties: 2` |
 
 进程树：
 

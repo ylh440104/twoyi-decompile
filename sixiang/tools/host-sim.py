@@ -130,6 +130,8 @@ def main():
                 svc_lines.append(text.strip())
             elif text.startswith("svcend"):
                 print("host: service table -> " + ("; ".join(svc_lines) or "<empty>"), flush=True)
+            elif text.startswith("prop ") or text.startswith("propitem ") or text.startswith("propend"):
+                print("host: " + text.strip(), flush=True)
             elif text.startswith("win "):
                 wins.append(text)
             elif text.startswith("req "):
@@ -166,6 +168,7 @@ def main():
             print("host: svcs", flush=True)
             try:
                 conn.sendall(b"svcs\n")
+                conn.sendall(b"props\n")
             except OSError:
                 break
             svcs_sent = True

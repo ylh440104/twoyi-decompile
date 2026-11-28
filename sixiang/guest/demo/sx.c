@@ -52,6 +52,7 @@
  *                  close
  */
 #define _GNU_SOURCE
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -752,6 +753,44 @@ static int nwin(void)
     for (int i = 0; i < MAXWIN; i++)
         if (g_cl[i].used) n++;
     return n;
+}
+
+/* The container's property store: init writes one file per key under
+ * <root>/prop (see prop_set), so the panel can list exactly what the boot set. */
+static void report_properties(void)
+{
+    const char *root = env_str("SIXIANG_ROOT", ".");
+    char dir[200];
+    snprintf(dir, sizeof dir, "%s/prop", root);
+
+    DIR *d = opendir(dir);
+    int count = 0;
+    if (d == NULL) {
+        wline(g_ctl, "prop 0\n");
+        wline(g_ctl, "propend\n");
+        return;
+    }
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL)
+        if (e->d_name[0] != '.') count++;
+    wline(g_ctl, "prop %d\n", count);
+    rewinddir(d);
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] == '.') continue;
+        char path[320], val[128];
+        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        val[0] = 0;
+        FILE *f = fopen(path, "r");
+        if (f != NULL) {
+            if (fgets(val, sizeof val, f) == NULL) val[0] = 0;
+            fclose(f);
+        }
+        val[strcspn(val, "\r\n")] = 0;
+        wline(g_ctl, "propitem %s %s\n", e->d_name, val);
+    }
+    closedir(d);
+    wline(g_ctl, "propend\n");
+    logf_("wms", "properties: %d", count);
 }
 
 /* The host's "system" panel asks for the live service table. The registry lives
@@ -1553,6 +1592,8 @@ static void host_line(char *line, int *dirty)
         if (sscanf(line + 5, "%d %d %d", &ph, &x, &y) == 3) input_drag(ph, x, y);
     } else if (strncmp(line, "svcs", 4) == 0) {
         report_services();
+    } else if (strncmp(line, "props", 5) == 0) {
+        report_properties();
     } else if (strncmp(line, "task ", 5) == 0) {
         focus_task(atoi(line + 5));
     } else if (strncmp(line, "focus ", 6) == 0) {
