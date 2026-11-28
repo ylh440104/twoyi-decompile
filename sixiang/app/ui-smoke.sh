@@ -109,7 +109,7 @@ adb shell 'cd /data/local/tmp/g && LD_LIBRARY_PATH=system/lib64 /data/local/tmp/
 log ""
 log "== build an APK that can install here (arm64 + x86_64) =="
 SIXIANG_ABIS=all SIXIANG_GUEST_ZIP="$GUEST" \
-    SIXIANG_SCREEN=sixiang/guest/dist/screen-x86_64 \
+    SIXIANG_SX=sixiang/guest/dist/sx-x86_64 \
     bash sixiang/app/build.sh "$ANDROID_SDK" \
     sixiang/keys/sixiang.jks sixiang2026 sixiang >>"$LOG" 2>&1 || {
         log "!! build failed (tail)"; tail -20 "$LOG"; exit 1; }
@@ -140,6 +140,10 @@ log ""
 log "== tap into the guest screen =="
 adb shell input tap 540 900 2>&1 | tee -a "$LOG"
 sleep 2
+# A tap on the first tile row opens a window app: its own guest process with its
+# own surface, composited by the guest window server.
+adb shell input tap 300 400 2>&1 | tee -a "$LOG"
+sleep 3
 adb shell input tap 540 700 2>&1 | tee -a "$LOG"
 sleep 2
 adb shell input tap 540 1100 2>&1 | tee -a "$LOG"
@@ -205,12 +209,26 @@ elif grep -q 'tap (' "$LOG" 2>/dev/null; then
 else
     log "FAIL: the tap never reached the guest"
 fi
+# Init path: the guest boots a service table (our init -> wms).
+if grep -q 'init: boot complete' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: the guest init booted its service table"
+    ok=$((ok + 1))
+else
+    log "FAIL: no guest init boot"
+fi
+# Window path: a window app owns its own surface and the server composites it.
+if grep -q 'wms: window' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: the guest window server created a window"
+    ok=$((ok + 1))
+else
+    log "FAIL: no guest window was created"
+fi
 # Keyboard path: the app's text must reach the guest's renderer.
-if grep -q 'screen: text=' "$OUT/logcat.txt" 2>/dev/null; then
+if grep -q ': text=' "$OUT/logcat.txt" 2>/dev/null; then
     log "PASS: typed text reached the guest"
     ok=$((ok + 1))
 else
     log "FAIL: typed text never reached the guest"
 fi
-[ "$ok" = "4" ] && exit 0
+[ "$ok" = "6" ] && exit 0
 exit 1

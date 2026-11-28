@@ -15,7 +15,7 @@
 | minSdk / targetSdk | 26 / **28**（见下，28 是设计，不是偷懒） |
 | 签名 | `sixiang/keys/sixiang.jks`，alias `sixiang` |
 | 签名 SHA-256 | `26:12:5D:47:61:C9:BC:9E:11:43:D9:0B:CF:1F:D5:1B:39:8A:9C:EC:FF:82:B0:D8:D3:0F:D3:DD:C6:BD:F7:92` |
-| 内含 | `classes.dex`、`lib/arm64-v8a/libmini_loader.so`（bionic 静态，892 KB）、`assets/guest.zip`（Android 17 GSI 的 linker64/toybox/libc 等）、`assets/screen`（guest 画面程序，13 KB） |
+| 内含 | `classes.dex`、`lib/arm64-v8a/libmini_loader.so`（bionic 静态，892 KB）、`assets/guest.zip`（Android 17 GSI 的 linker64/toybox/libc 等）、`assets/sx`（guest 用户态：init + 窗口服务器 + 窗口应用，一个二进制三种身份） |
 | 体积 / sha256 | 4,117,279 B / `a8605dac8e4d26a2f8006c5ede3a70ec49a9573eced4a526a2409d25a3bff3ef` |
 
 构建全部在 Actions：`.github/workflows/sixiang-apk.yml`（用 NDK 编 loader，再
@@ -282,13 +282,13 @@ adb install -r sixiang/app/dist/SiXiang.apk
 | # | 标准 | 状态 |
 |---|---|---|
 | U1 | 有容器式布局：状态栏 / guest 画面 / 控制条 / 终端抽屉 | ✅ |
-| U2 | 画面区域显示的是 **guest 渲染的像素**，不是 app 自己画的占位图 | ✅（guest 侧 `screen` 画，app 只 blit） |
+| U2 | 画面区域显示的是 **guest 渲染的像素**，不是 app 自己画的占位图 | ✅（guest 侧 `sx wms` 合成，app 只 blit；每个窗口由独立的 guest 进程画进自己的 surface） |
 | U3 | 桌面有带名字的图标网格，名字由 guest 用自己的点阵字库绘制 | ✅（host 给 `apps.txt` 清单，guest 渲染） |
 | U4 | 点图标 → 在 guest 里运行该程序，输出进终端 | ✅（模拟器实测 `toybox free` / `ls /system/lib64`） |
 | U5 | 点击在 guest 画面上有反馈（ripple + 高亮） | ✅（`touch=160,243 age=3`） |
 | U6 | 屏幕上有实时状态：帧号与 fps | ✅（`guest 画面 · frame N · fps`） |
 | U7 | 设置项（分辨率/DPI/帧率可调） | ✅（设置对话框：320×568/360×640/480×854、15/20/30fps、DPI 80/100/130，改完重启容器） |
-| U8 | 多窗口 / 应用切换 / 最近任务 | ✅ 最近任务条（最近 6 个启动过的 guest 程序，点一下重跑并把焦点给它）；真正的多窗口（每个 app 独立 Surface）仍未做 |
+| U8 | 多窗口 / 应用切换 / 最近任务 | ✅ 真正的多窗口：每个窗口应用是**独立 guest 进程 + 独立 memfd surface**，由 `sx wms` 维护 z 序/焦点并合成；底部任务条点一下切换，标题栏 `x` 或 app 的「关闭窗口」关掉；点 guest 状态栏可把窗口卷起回到桌面（否则窗口会盖住图标）；另外仍有最近任务条 |
 
 **运行时（真正的两仪）**
 
@@ -299,10 +299,10 @@ adb install -r sixiang/app/dist/SiXiang.apk
 | R3 | guest → host 画面通道 | ✅（共享文件 + seqlock） |
 | R4 | host → guest 输入与数据通道 | ✅（同一头的 x/y/seq + `apps.txt`） |
 | R5 | 画面通道换成 buffer 队列（socket + fd 传递） | ✅ 宿主建两个缓冲文件 → `LocalSocket.setFileDescriptorsForSend` 用 `SCM_RIGHTS` 把 fd 交给 guest → guest `recvmsg` 收 fd、`mmap`、画完通告 `frame <slot>` → 宿主贴图后回 `rel <slot>`。控制消息（tap/hit/focus）同一条 socket，不再有约定文件 |
-| R6 | guest `SurfaceFlinger` + `hwcomposer` shim | ❌ 未做 |
-| R7 | guest `init` → `zygote` → `system_server` 启动序列 | ❌ 未做（需要打过补丁的 ROM） |
+| R6 | guest `SurfaceFlinger` + `hwcomposer` shim | 🟡 **以我们自己的合成器实现**：`sx wms` 就是 guest 里的窗口服务器——每个客户端送一个 memfd surface，它做 z 序/焦点/裁剪/合成，写进宿主交给它的两个 buffer（`frame <slot>`）。AOSP `SurfaceFlinger` 仍跑不起来（需要 HWC2 HAL + gralloc + binder），这一点没有变 |
+| R7 | guest `init` → `zygote` → `system_server` 启动序列 | 🟡 **我们自己的 init 已经跑起来了**：`sx init` 读 `init.rc`、写属性、起服务表（`service wms sx wms`）、`waitpid` 监督并在退出后重生（连死 5 次则放弃）。实测进程树 `app → sx init → sx wms → sx app N`。AOSP 的 `init` 仍卡在库闭包（API 37 缺 `libvendorsupport.so`，见 `rom/init-probe.sh`），`zygote`/`system_server` 依赖它，仍未启动 |
 | R8 | `binder` / `servicemanager` 代理 | 🟡 **机制已验证**：guest 借 app 的 binder fd 只能拿到 `BINDER_VERSION`（事务回 `BR_DEAD_REPLY`）；改成「guest 发起 → 宿主用 `libbinder_ndk` 在自身上下文里执行」后，`relay: getService("activity") -> 有句柄`。任意 parcel 的 `transact()` 重放（system_server 的服务调用）尚未接 |
-| R9 | `InputFlinger` 注入（真实触摸事件进 guest 输入栈） | ❌ 仍是私有协议：触摸坐标 + `text`/`clear` 文本，走我们的 socket，不是 guest 的 `InputFlinger`/`InputReader` |
+| R9 | `InputFlinger` 注入（真实触摸事件进 guest 输入栈） | 🟡 **以我们自己的输入分发实现**：宿主把原始触摸点送进 `sx wms`，它按 z 序命中窗口、处理标题栏/关闭框/任务条/状态栏，再把窗口内坐标以 `input <type> <x> <y>` 派发给那个窗口进程（`app: PAINT touch 94,70`）。文本键盘走同一路。AOSP `InputFlinger`/`InputReader`（evdev）仍未接 |
 
 **为什么 R5–R9 不是这一轮能完成的**：R7 依赖一份打过补丁的 guest ROM（twoyi 自己
 的 ROM 包是 GB 级，且 `system_server` 需要 binder 才能起来）；R8 需要一份能截获
@@ -329,3 +329,87 @@ linker64 启动，并且 guest 能把自己的像素画到 app 的窗口里**。
 - 输入转发（触摸/按键 → guest `InputFlinger`）
 
 这些是工程量，不是可行性问题——入口机制和画面通道这两关已经过了。
+## 8. 窗口系统：guest 自己的 init / 窗口服务器 / 窗口应用
+
+主体是 `sixiang/guest/demo/sx.c`：**一个二进制、三种身份**（`sx init` / `sx wms` /
+`sx app <kind>`）。它替换了上一版的单进程 painter——那时桌面上的像素由一个进程全部
+画完，现在是「每个窗口一个进程，各自一块 surface，由窗口服务器合成」。
+
+```
+app（宿主，唯一的 SurfaceView）
+ └─ sx init            读 init.rc → 写属性 → 起服务表 → waitpid 监督 + 重生
+     └─ sx wms         窗口服务器：合成器 + 窗口管理 + 输入分发 + 与宿主唯一通道
+         ├─ sx app 0   CLOCK 窗口，自己的 memfd surface，自己 10fps
+         ├─ sx app 1   PAINT 窗口，同上
+         └─ toybox …   图标 3..15 是真的 toybox 进程，stdout 直接落进 app 的终端
+```
+
+**init**（`sx init`）就是两仪里 init 的位置——不同的是 AOSP 的 init 我们起不来（见
+`rom/init-probe.sh`：API 37 的 `init` 卡在 `libvendorsupport.so` 这一层库闭包），所以
+这一层是我们自己的：
+
+- 读 `$SIXIANG_ROOT/init.rc`：`setprop k v` 写进 `prop/<k>`，`service <name> <path> [arg]`
+  进服务表；没有 init.rc 时用内置表；
+- 服务通过 guest 的 `linker64` 启动（`execv(linker, {linker, path, arg})`），和 toybox 一样；
+- `waitpid` 监督：服务退出就重生，**连死 5 次就放弃**（否则宿主关掉后 wms 会无限重生）。
+
+**wms**（`sx wms`）做四件事：
+
+1. **合成**：每个窗口应用用 `create <pid> <w> <h> <title>` + `SCM_RIGHTS` 把自己的
+   memfd surface 交给它，它按 z 序把每个 surface 贴进宿主给的两个 buffer 之一；
+2. **窗口管理**：层叠摆放、标题栏、关闭框、焦点环、底部任务条（窗口多了自动变成 4 个
+   chip）；
+3. **输入分发**：宿主只送原始触摸点，命中判定全在这里——状态栏（卷起窗口回桌面）、
+   任务条（切焦点）、标题栏（提层/关闭）、窗口内（`input 0 <x> <y>` 派发给那个进程）、
+   桌面图标（启动窗口应用或 toybox）；
+4. **唯一通道**：仍然只有它和宿主说话（`hello/frame/launch/win`），窗口应用只认识它。
+
+协议（guest 内部，abstract socket，名字由宿主每次启动随机生成，旧的容器抢不走）：
+
+| 方向 | 消息 |
+|---|---|
+| client → wms | `create <pid> <w> <h> <title>`（附 fd）、`bye` |
+| wms → client | `input <type> <x> <y>`（0=down 2=up）、`close` |
+
+**这一层能验证到什么程度**：不需要模拟器。`sixiang/tools/host-sim.py` 是宿主的替身
+（同样的协议：发两个 slot 的 fd、收 `frame` 回 `rel`、按时间发 `tap` / `close`），
+本机 gcc 编出来的 `sx` 直接跑：
+
+```bash
+gcc -O2 -o /tmp/g/sx sixiang/guest/demo/sx.c
+python3 sixiang/tools/host-sim.py --ctl sx-test --tap 0.8:121,72 --tap 1.6:100,10 \
+    --tap 2.4:44,72 --tap 3.2:100,10 --tap 3.9:100,10 --close 4.6 --seconds 6 \
+    --ppm /tmp/g/shot.ppm &
+SIXIANG_CTL=sx-test SIXIANG_ROOT=/tmp/g SIXIANG_LINKER=/tmp/g/ld.sh \
+    SIXIANG_SELF=/tmp/g/sx SIXIANG_TOYBOX=/bin/echo SIXIANG_WM=sx-wm-t2 /tmp/g/sx init
+```
+
+实测（原文，`ld.sh` 只是把 `execv(linker, …)` 换成本机直接 exec 的壳）：
+
+```
+init: property ro.sixiang.test=1
+init: rc: service wms -> /tmp/g/sx wms
+init: started wms pid=29239 (/tmp/g/sx wms)
+init: boot complete (1 services)
+wms: up 320x568 dpi=100 tiles=69x77 labels=16 applets=16 pid=29239 wm=sx-wm-t2
+wms: started window app 1 pid=29249   → app: window 'PAINT' 236x150 pid=29249
+wms: window 0 'PAINT' at 26,50
+wms: desktop mode on (windows rolled up)      ← 点状态栏
+wms: started window app 0 pid=29266   → app: window 'CLOCK' 200x120
+wms: window 1 'CLOCK' at 42,70   focus=1
+wms: desktop mode off
+app: CLOCK closed by the window server
+wms: window 1 'CLOCK' closed (app pressed close)
+wms: frame 100 slot=1 windows=1 focus=0
+host: close (the app's button) → win 1 PAINT
+host: frames=114 launches=2 wins=5
+HOSTSIM PASS
+```
+
+（最后三行还验证了「宿主关掉连接 → wms 退出 → init 重生 5 次 → 放弃并整体退出」，
+不会留下孤儿进程。）
+
+**仍然没有的**：AOSP 的 `init`/`zygote`/`system_server`、`SurfaceFlinger`、`InputFlinger`
+本身——它们要的是打过补丁的 guest ROM，不是这段代码再往前推一步。这一节交付的是
+它们在容器里**对应的那一层**：服务表与监督、合成与窗口管理、输入分发，而且是按
+「进程 + surface + IPC」的形状做的，不是画布上的假窗口。

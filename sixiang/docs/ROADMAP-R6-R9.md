@@ -143,3 +143,15 @@ CI 上的 NDK 30.0.16248370 的 sysroot 里**没有** `android/binder_manager.h`
 **一句话**：R6–R9 是「搬 ROM + 写 binder 改道 + 写 HWC shim」三件事，前两件是几周
 量级的活，第三件依赖前两件。宿主侧这一半已经可用，管道（socket + fd 传递）已打通，
 binder 的路由边界也已经用实测划清楚了。
+---
+
+## 6. 现状（本轮更新）
+
+| 项 | 现在是什么 |
+|---|---|
+| R6 | 以 `sx wms` 实现：客户端送 memfd surface，它做 z 序/裁剪/合成，写进宿主的双 buffer。AOSP `SurfaceFlinger` 仍不可运行（HWC2 HAL + gralloc + binder） |
+| R7 | 以 `sx init` 实现：`init.rc` → 属性 → 服务表 → `waitpid` 监督重生。AOSP `init` 仍卡在 API 37 库闭包（本目录 `init-probe.sh`），`zygote`/`system_server` 因此仍不启动 |
+| R8 | 宿主侧 relay 已实测（`AServiceManager_getService` 拿到句柄）；任意 parcel 的 `transact()` 重放仍未接 |
+| R9 | 以 `sx wms` 的输入分发实现：原始触摸点 → 命中判定 → `input <type> <x> <y>` 派发给窗口进程。AOSP `InputFlinger`/`InputReader`（evdev）仍未接 |
+
+进程树、协议与本机可复现的实测记录见 `SIXIANG-APK.md` §8。

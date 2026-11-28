@@ -68,19 +68,17 @@ public class MainActivity extends Activity {
     private static final int[] DPIS = {80, 100, 130};
 
     private static final String[][] APPLETS = {
-            {"uname", "-a"}, {"id"}, {"date"}, {"uptime"},
-            {"ls", "/"}, {"ls", "/system"}, {"ls", "/system/lib64"}, {"ls", "/proc"},
-            {"cat", "/proc/version"}, {"head", "-3", "/proc/cpuinfo"},
-            {"free"}, {"df"},
-            {"cat", "/proc/self/status"}, {"wc", "-l", "/proc/cpuinfo"},
-            {"uname", "-m"}, {"echo", "SiXiang"},
+            {"win", "clock"}, {"win", "paint"}, {"win", "meter"}, {"uname", "-a"},
+            {"id"}, {"date"}, {"uptime"}, {"ls", "/"},
+            {"ls", "/system"}, {"ls", "/system/lib64"}, {"ls", "/proc"}, {"cat", "/proc/version"},
+            {"head", "-3", "/proc/cpuinfo"}, {"free"}, {"df"}, {"echo", "SiXiang"},
     };
 
     private static final String[] LABELS = {
-            "UNAME", "ID", "DATE", "UPTIME",
-            "LS /", "SYSTEM", "LIB64", "PROC",
-            "VERSION", "CPUINFO", "FREE", "DF",
-            "SELF", "CPU N", "ARCH", "ECHO",
+            "CLOCK", "PAINT", "METER", "UNAME",
+            "ID", "DATE", "UPTIME", "LS /",
+            "SYSTEM", "LIB64", "PROC", "VERSION",
+            "CPUINFO", "FREE", "DF", "ECHO",
     };
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -104,6 +102,7 @@ public class MainActivity extends Activity {
     private File guestDir;
     private File loader;
     private Process screenProc;
+    private String wmName = "sixiang-wm";
 
     private LocalServerSocket server;
     private LocalSocket conn;
@@ -215,6 +214,11 @@ public class MainActivity extends Activity {
         controls.addView(btn("设置", new View.OnClickListener() {
             public void onClick(View v) {
                 showSettings();
+            }
+        }));
+        controls.addView(btn("关闭窗口", new View.OnClickListener() {
+            public void onClick(View v) {
+                send("close");
             }
         }));
         controls.addView(btn("终端", new View.OnClickListener() {
@@ -513,28 +517,43 @@ public class MainActivity extends Activity {
         try {
             ensureServer();
 
-            File bin = new File(guestDir, "screen");
-            copyAsset("screen", bin);
+            File bin = new File(guestDir, "sx");
+            copyAsset("sx", bin);
             File apps = new File(guestDir, "apps.txt");
             writeLabels(apps, LABELS);
+            File applets = new File(guestDir, "applets.txt");
+            writeApplets(applets);
+            File rc = new File(guestDir, "init.rc");
+            writeInitRc(rc);
             slotMap = null;
             slotInts = null;
             slotCount = 0;
             ready = 0;
             frames = 0;
             fpsT0 = 0;
+            /* unique per boot: a stale guest from a previous container cannot
+             * steal the window server's name */
+            wmName = "sixiang-wm-" + Long.toHexString(System.currentTimeMillis() & 0xffffff);
 
             List<String> cmd = new ArrayList<String>();
             cmd.add(loader.getAbsolutePath());
             cmd.add("--interp");
             cmd.add(linker64.getAbsolutePath());
             cmd.add(bin.getAbsolutePath());
+            cmd.add("init");
 
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.environment().put("LD_LIBRARY_PATH",
                     new File(guestDir, "system/lib64").getAbsolutePath());
             pb.environment().put("SIXIANG_CTL", CTL);
+            pb.environment().put("SIXIANG_ROOT", guestDir.getAbsolutePath());
+            pb.environment().put("SIXIANG_LINKER", linker64.getAbsolutePath());
+            pb.environment().put("SIXIANG_SELF", bin.getAbsolutePath());
+            pb.environment().put("SIXIANG_TOYBOX",
+                    new File(guestDir, "system/bin/toybox").getAbsolutePath());
+            pb.environment().put("SIXIANG_WM", wmName);
             pb.environment().put("SIXIANG_APPS", apps.getAbsolutePath());
+            pb.environment().put("SIXIANG_APPLETS", applets.getAbsolutePath());
             pb.environment().put("SIXIANG_W", String.valueOf(fbW));
             pb.environment().put("SIXIANG_H", String.valueOf(fbH));
             pb.environment().put("SIXIANG_FPS", String.valueOf(fps));
@@ -542,7 +561,7 @@ public class MainActivity extends Activity {
             pb.redirectErrorStream(true);
 
             screenProc = pb.start();
-            sayBoth("painter", bin.length() + " B · " + fbW + "x" + fbH + " · dpi " + dpi);
+            sayBoth("init", bin.length() + " B · " + fbW + "x" + fbH + " · dpi " + dpi);
 
             final Process p = screenProc;
             new Thread(new Runnable() {
@@ -551,15 +570,15 @@ public class MainActivity extends Activity {
                         BufferedReader r = new BufferedReader(
                                 new InputStreamReader(p.getInputStream()));
                         String l;
-                        while ((l = r.readLine()) != null) say("  painter| " + l);
-                        say("  painter 退出 exit=" + p.waitFor());
+                        while ((l = r.readLine()) != null) say("  init| " + l);
+                        say("  init 退出 exit=" + p.waitFor());
                     } catch (Throwable t) {
-                        say("  painter 监控失败 " + t);
+                        say("  init 监控失败 " + t);
                     }
                 }
             }).start();
 
-            Thread.sleep(1500);
+            Thread.sleep(3000);
             sayBoth("frames", String.valueOf(frames));
             if (frames > 0) say("  PASS 已连接 guest 画面（socket + memfd）");
             else say("  FAIL 画面没有到达");
@@ -625,9 +644,12 @@ public class MainActivity extends Activity {
                     boolean ok = BinderBridge.canGetService(name);
                     say("relay: getService(\"" + name + "\") -> " + (ok ? "有句柄" : "null"));
                 }
-            } else if (line.startsWith("hit ")) {
-                int idx = Integer.parseInt(line.substring(4).trim());
-                onHit(idx);
+            } else if (line.startsWith("launch ")) {
+                String[] p = line.trim().split("\\s+");
+                if (p.length >= 2) onLaunch(Integer.parseInt(p[1]), p.length > 2 ? p[2] : "");
+            } else if (line.startsWith("win ")) {
+                String[] p = line.trim().split("\\s+", 3);
+                setTasks(Integer.parseInt(p[1]), p.length > 2 ? p[2] : "-");
             } else {
                 say("  ctl: " + line);
             }
@@ -757,19 +779,29 @@ public class MainActivity extends Activity {
         send("tap " + gx + " " + gy + " " + touchSeq);
     }
 
-    private void onHit(final int idx) {
+    private void onLaunch(final int idx, final String what) {
         if (idx < 0 || idx >= APPLETS.length) {
             say("tap — guest 说没命中图标");
             return;
         }
         focus(idx);
         addRecent(idx);
-        say("tap -> 图标 " + idx + "：" + join(APPLETS[idx]));
-        new Thread(new Runnable() {
+        if (what.startsWith("win")) {
+            say("tap -> 图标 " + idx + " · 窗口应用 " + join(APPLETS[idx])
+                    + "（guest 进程，自己的 surface）");
+        } else {
+            say("tap -> 图标 " + idx + " · " + join(APPLETS[idx]) + "（guest toybox 进程）");
+        }
+    }
+
+    /** The guest's window list, as the window server reports it. */
+    private void setTasks(final int n, final String top) {
+        ui.post(new Runnable() {
             public void run() {
-                runToybox(APPLETS[idx]);
+                if (n <= 0) status.setText("容器 · 桌面");
+                else status.setText("窗口 " + n + " · " + top);
             }
-        }).start();
+        });
     }
 
     private void focus(int idx) {
@@ -974,6 +1006,45 @@ public class MainActivity extends Activity {
         OutputStream o = new FileOutputStream(f);
         try {
             o.write(sb.toString().getBytes("UTF-8"));
+        } finally {
+            o.close();
+        }
+    }
+
+    /**
+     * What the guest launches per tile, one line per tile: a newline-separated
+     * argv for the guest's toybox. Tiles 0..2 open window apps instead, so their
+     * lines stay empty. The guest, not this process, does the forking.
+     */
+    private static void writeApplets(File f) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < APPLETS.length; i++) {
+            if (i < 3) {
+                sb.append('\n');
+                continue;
+            }
+            for (int k = 0; k < APPLETS[i].length; k++) {
+                if (k > 0) sb.append(' ');
+                sb.append(APPLETS[i][k]);
+            }
+            sb.append('\n');
+        }
+        OutputStream o = new FileOutputStream(f);
+        try {
+            o.write(sb.toString().getBytes("UTF-8"));
+        } finally {
+            o.close();
+        }
+    }
+
+    /** The guest's /init.rc: properties first, then the service table. */
+    private static void writeInitRc(File f) throws Exception {
+        String rc = "setprop ro.sixiang.version 2\n"
+                + "setprop ro.sixiang.density " + "100" + "\n"
+                + "service wms sx wms\n";
+        OutputStream o = new FileOutputStream(f);
+        try {
+            o.write(rc.getBytes("UTF-8"));
         } finally {
             o.close();
         }

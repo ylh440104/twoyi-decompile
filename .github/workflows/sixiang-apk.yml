@@ -95,19 +95,19 @@ jobs:
           } >> "$LOG" 2>&1 || true
           exit $rc
 
-      - name: Build the guest screen painter (aarch64, PIE)
+      - name: Build the guest user space sx (aarch64, PIE)
         run: |
           set -uo pipefail
           mkdir -p sixiang/guest/dist
           CC=$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
-          LOG=sixiang/guest/dist/screen-build.log
+          LOG=sixiang/guest/dist/sx-build.log
           set +e
           "$CC" -O2 -fPIE -pie -Wall -Wextra \
-              -o sixiang/guest/dist/screen-arm64 sixiang/guest/demo/screen.c 2>&1 | tee "$LOG"
+              -o sixiang/guest/dist/sx-arm64 sixiang/guest/demo/sx.c 2>&1 | tee "$LOG"
           rc=${PIPESTATUS[0]}
           set -e
-          { file sixiang/guest/dist/screen-arm64
-            ls -l sixiang/guest/dist/screen-arm64
+          { file sixiang/guest/dist/sx-arm64
+            ls -l sixiang/guest/dist/sx-arm64
           } >> "$LOG" 2>&1 || true
           exit $rc
 

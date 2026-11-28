@@ -91,7 +91,7 @@ jobs:
           } >> "$LOG" 2>&1 || true
           exit $rc
 
-      - name: Build the guest screen painter (x86_64, PIE)
+      - name: Build the guest user space sx (x86_64, PIE)
         run: |
           set -uo pipefail
           mkdir -p sixiang/guest/dist
@@ -101,9 +101,9 @@ jobs:
           fi
           CC=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android26-clang
           "$CC" -O2 -fPIE -pie -Wall -Wextra \
-              -o sixiang/guest/dist/screen-x86_64 sixiang/guest/demo/screen.c
-          file sixiang/guest/dist/screen-x86_64
-          ls -l sixiang/guest/dist/screen-x86_64
+              -o sixiang/guest/dist/sx-x86_64 sixiang/guest/demo/sx.c
+          file sixiang/guest/dist/sx-x86_64
+          ls -l sixiang/guest/dist/sx-x86_64
 
       - name: Enable KVM (the emulator is unusable without it)
         run: |
