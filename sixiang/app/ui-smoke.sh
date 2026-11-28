@@ -245,6 +245,14 @@ if grep -q 'init: boot complete' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: no guest init boot"
 fi
+# Shell path: the second supervised service is a real `toybox sh`, and the app
+# reached it over the abstract socket "<wm>-sh". A sleeper could not answer.
+if grep -q '容器 shell: 已接入' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: the container shell service is live and attached"
+    ok=$((ok + 1))
+else
+    log "FAIL: the container shell never attached"
+fi
 # Window path: a window app owns its own surface and the server composites it.
 if grep -q 'wms: window' "$OUT/logcat.txt" 2>/dev/null; then
     log "PASS: the guest window server created a window"

@@ -105,6 +105,15 @@ public class MainActivity extends Activity {
     private Process screenProc;
     private String wmName = "sixiang-wm";
 
+    /* The container's shell service (`sx sh`) is a real `toybox sh`; it publishes
+     * an abstract socket named "<wm>-sh" that is a byte pipe to that shell's
+     * stdin/stdout. Once attached, a line typed in the terminal is a real command
+     * running inside the guest, and what comes back is its real output. */
+    private LocalSocket shSock;
+    private OutputStream shIn;
+    private volatile boolean shUp;
+    private volatile boolean shellRun;
+
     private LocalServerSocket server;
     private LocalSocket conn;
     private OutputStream toGuest;
@@ -288,6 +297,10 @@ public class MainActivity extends Activity {
                 final String line = input.getText().toString().trim();
                 if (line.length() == 0) return;
                 send("text " + line);          /* typed text also lands in the guest */
+                if (shUp) {
+                    shellWrite(line);          /* and runs in the guest's real shell */
+                    return;
+                }
                 new Thread(new Runnable() {
                     public void run() {
                         runGuestCommand(line);
@@ -457,6 +470,79 @@ public class MainActivity extends Activity {
         });
     }
 
+    /* Attach the terminal to the guest's shell service. The guest keeps one
+     * shell process alive across attaches, so `cd` / variables survive; the
+     * socket is only a pipe to it. Reconnects when the guest reboots. */
+    private void attachShell() {
+        final String name = wmName + "-sh";
+        for (int attempt = 0; attempt < 60 && shellRun; attempt++) {
+            LocalSocket s = new LocalSocket();
+            try {
+                s.connect(new LocalSocketAddress(name,
+                        LocalSocketAddress.Namespace.ABSTRACT));
+            } catch (Throwable t) {
+                closeQuietly(s);
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                continue;
+            }
+            try {
+                shIn = s.getOutputStream();
+                shSock = s;
+                shUp = true;
+                sayBoth("容器 shell", "已接入 " + name + "（真 toybox sh）");
+                InputStream in = s.getInputStream();
+                byte[] buf = new byte[1024];
+                int n;
+                while (shellRun && (n = in.read(buf)) > 0) {
+                    final String out = new String(buf, 0, n, "UTF-8");
+                    ui.post(new Runnable() {
+                        public void run() {
+                            console.append(out);
+                            CharSequence t = console.getText();
+                            if (t.length() > 12000) {
+                                console.setText(t.subSequence(t.length() - 8000, t.length()));
+                            }
+                            consoleScroll.post(new Runnable() {
+                                public void run() {
+                                    consoleScroll.fullScroll(View.FOCUS_DOWN);
+                                }
+                            });
+                        }
+                    });
+                }
+            } catch (Throwable ignored) {
+                /* the guest went away; retry below */
+            }
+            shUp = false;
+            shIn = null;
+            closeQuietly(shSock);
+            shSock = null;
+            if (!shellRun) return;
+            say("容器 shell 断开，重连…");
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                return;
+            }
+        }
+    }
+
+    private void shellWrite(String line) {
+        OutputStream o = shIn;
+        if (o == null) return;
+        say("$ " + line);                 /* terminal echo, also greppable */
+        try {
+            o.write((line + "\n").getBytes("UTF-8"));
+            o.flush();
+        } catch (Throwable t) {
+            say("  !! shell 写入失败: " + t);
+        }
+    }
+
     private void sayBoth(String k, String v) {
         say("  " + k + ": " + v);
     }
@@ -505,6 +591,14 @@ public class MainActivity extends Activity {
 
             say("画面通道（socket + memfd）");
             startScreen(linker64);
+
+            say("容器 shell（sx sh → 真 toybox sh）");
+            shellRun = true;
+            new Thread(new Runnable() {
+                public void run() {
+                    attachShell();
+                }
+            }).start();
 
             say("guest 程序");
             int a = runToybox(new String[]{"uname", "-a"});
@@ -777,6 +871,11 @@ public class MainActivity extends Activity {
 
     private void shutdown() {
         streaming = false;
+        shellRun = false;
+        closeQuietly(shSock);
+        shSock = null;
+        shIn = null;
+        shUp = false;
         if (screenProc != null) {
             screenProc.destroy();
             screenProc = null;

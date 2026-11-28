@@ -1,114 +1,110 @@
 /*
- * libvendorsupport.so -- stub, for the guest init closure.
+ * libvendorsupport.so -- the guest's patch library for the API 37 `init`.
  *
- * Why: the API 37 `init` in sixiang/rom/bionic-api37.zip lists this library in
- * DT_NEEDED, and no build on this device or in this workspace ships it (it is
- * new in API 37). Without it the linker stops before init's first line, which
- * is what rom/init-probe.sh reports:
+ * init needs libraries/symbols an API 33 device does not have (libvendorsupport
+ * itself, plus API 37 libbase / libprocessgroup entry points). This library is
+ * already in init's DT_NEEDED chain, so symbols defined here resolve for init.
  *
- *     round 1: MISSING libvendorsupport.so
- *     VERDICT: stuck on the lib closure, not on a syscall
+ * IMPORTANT: each function is given its *mangled* name with
+ * `__asm__("...")` on the definition. An earlier version used `.set` aliases,
+ * which only produced absolute aliases that were not exported -- the linker
+ * kept reporting "cannot locate symbol" although the name was in the file.
  *
- * The plan is to compile this as an empty shared object with the NDK, drop it
- * next to init, and let the linker name the first missing symbol. Then add
- * stubs one by one until init gets to its own code, which tells us which
- * vendordata entry points this init actually uses.
- *
- * Build (in CI, where the NDK lives):
- *
- *     $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
- *         -O2 -fPIC -shared -nostdlib \
- *         -o sixiang/rom/out/libvendorsupport.so \
- *         sixiang/rom/libvendorsupport_stub.c
- *
- * `-nostdlib` keeps it dependency-free: a stub that itself needs libc++ would
- * just move the problem.
- *
- * Symbols below are guesses taken from the AOSP header (system/libvendorsupport)
- * and are deliberately weak: if a guess collides with a real implementation the
- * linker prefers that one.
+ * Build on device (C only, no libc++ needed):
+ *   gcc -O2 -fPIC -shared -nostdlib -o libvendorsupport.so libvendorsupport_stub.c
+ *   nm -D --defined-only libvendorsupport.so | grep ' T '
  */
-
-typedef void *VendorDataPtr;
-
-__attribute__((weak, visibility("default"))) void *__vendor_data_base = 0;
-__attribute__((weak, visibility("default"))) unsigned long __vendor_data_size = 0;
-
-__attribute__((weak, visibility("default"))) VendorDataPtr
-si_vendor_data_lookup(const char *name)
-{
-    (void)name;
-    return 0;
-}
-
-__attribute__((weak, visibility("default"))) int
-si_vendor_data_exists(const char *name)
-{
-    (void)name;
-    return 0;
-}
-
-/* A version marker so the library is not completely empty (some linkers warn
- * about shared objects with no dynamic symbols). */
-__attribute__((visibility("default"))) const char si_vendorsupport_stub[] =
-        "sixiang-libvendorsupport-stub";/* Probe-only shim: defines the exact mangled symbol the API 37 init wants,
- * so the linker keeps walking and names the NEXT missing thing. The body is a
- * zeroed libc++ string (24 bytes: data/size/cap); it is never meant to be called
- * for real -- this exists to move the probe forward, not to run init. */
+#include <signal.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
-void si_join_stub(void *sret, const void *vec, char sep)
+#define EXPORT(name) __asm__(name)
+
+/* ---------------------------------------------------------------- libbase -- */
+
+/* android::base::Join(vector<string> const&, char|const char*) -> std::string.
+ * A valid empty libc++ string is all zeros (long mode, size 0, even cap). */
+#define JOIN_NAME(SEP)                                                        \
+    "_ZN7android4base4JoinIRKNSt3__16vectorINS2_12basic_stringIcNS2_11"      \
+    "char_traitsIcEENS2_9allocatorIcEEEENS7_IS9_EEEE" SEP "EES9_OT_T0_"
+
+void si_join_char(void *sret, const void *vec, long sep)
+    EXPORT(JOIN_NAME("c"));
+void si_join_char(void *sret, const void *vec, long sep)
 {
     (void)vec;
     (void)sep;
-    memset(sret, 0, 24);
-}
-
-__asm__(".globl _ZN7android4base4JoinIRKNSt3__16vectorINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS7_IS9_EEEEcEES9_OT_T0_\n"
-        ".set _ZN7android4base4JoinIRKNSt3__16vectorINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS7_IS9_EEEEcEES9_OT_T0_, si_join_stub\n");
-
-/* Second Join instantiation: separator is `char const*`. Same body. */
-__asm__(".globl _ZN7android4base4JoinIRNSt3__16vectorINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS7_IS9_EEEEPKcEES9_OT_T0_\n"
-        ".set _ZN7android4base4JoinIRNSt3__16vectorINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS7_IS9_EEEEPKcEES9_OT_T0_, si_join_stub\n");/* fmt::v12::vformat -- probe stub. Returns a zeroed libc++ string (24 B), same
- * trick as Join: it only lets the linker continue so the next missing symbol
- * gets named. NOT a working formatter. */
-void si_fmt_vformat(void *sret, const void *fmt, const void *args)
-{
-    (void)fmt;
-    (void)args;
     unsigned char *p = (unsigned char *)sret;
     for (int i = 0; i < 24; i++) p[i] = 0;
 }
 
-__asm__(".globl _ZN3fmt3v127vformatENS0_17basic_string_viewIcEENS0_17basic_format_argsINS0_7contextEEE\n"
-        ".set _ZN3fmt3v127vformatENS0_17basic_string_viewIcEENS0_17basic_format_argsINS0_7contextEEE, si_fmt_vformat\n");/* android::base::WriteStringToFd(std::string_view, borrowed_fd) -> bool
- *
- * A real implementation, not a stub: string_view is {ptr,size} (16 bytes, two
- * registers), borrowed_fd is an int. Writing the bytes and reporting success is
- * exactly what libbase does here. */
-#include <unistd.h>
+void si_join_str(void *sret, const void *vec, const char *sep)
+    EXPORT("_ZN7android4base4JoinIRNSt3__16vectorINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS7_IS9_EEEEPKcEES9_OT_T0_");
+void si_join_str(void *sret, const void *vec, const char *sep)
+{
+    (void)vec;
+    (void)sep;
+    unsigned char *p = (unsigned char *)sret;
+    for (int i = 0; i < 24; i++) p[i] = 0;
+}
 
-int si_write_string_to_fd(const void *ptr, unsigned long size, int fd)
+/* android::base::WriteStringToFd(string_view, borrowed_fd) -> bool. Real. */
+void si_write_string_to_fd(const void *ptr, unsigned long size, int fd)
+    EXPORT("_ZN7android4base15WriteStringToFdENSt3__117basic_string_viewIcNS1_11char_traitsIcEEEENS0_11borrowed_fdE");
+void si_write_string_to_fd(const void *ptr, unsigned long size, int fd)
 {
     const char *p = (const char *)ptr;
     unsigned long off = 0;
     while (off < size) {
         ssize_t w = write(fd, p + off, size - off);
-        if (w <= 0) return 0;
+        if (w <= 0) return;
         off += (unsigned long)w;
     }
-    return 1;
 }
 
-__asm__(".globl _ZN7android4base15WriteStringToFdENSt3__117basic_string_viewIcNS1_11char_traitsIcEEEENS0_11borrowed_fdE\n"
-        ".set _ZN7android4base15WriteStringToFdENSt3__117basic_string_viewIcNS1_11char_traitsIcEEEENS0_11borrowed_fdE, si_write_string_to_fd\n");/* libprocessgroup: killProcessGroupOnce(uid, initialPid, signal)
- *
- * Real enough for a container: the process group id equals the initial pid, so
- * signalling the negative pid reaches the group. The uid is only used by the
- * cgroup-based implementation on a real device. */
-#include <signal.h>
-#include <unistd.h>
+/* android::base::MakeResultErrorWithCode(string&&, Errno) -> Result<T>.
+ * Probe: zeroed Result; init only builds it on an error path. */
+void si_result_error(void *sret, void *msg, int errno_value)
+    EXPORT("_ZN7android4base23MakeResultErrorWithCodeEONSt3__112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEENS0_5ErrnoE");
+void si_result_error(void *sret, void *msg, int errno_value)
+{
+    (void)msg;
+    (void)errno_value;
+    unsigned char *p = (unsigned char *)sret;
+    for (int i = 0; i < 32; i++) p[i] = 0;
+}
 
+/* ------------------------------------------------------------------ fmt --- */
+
+/* fmt::v12::vformat(string_view, format_args) -> std::string. No libc++
+ * dependency: a long-mode string around a malloc'd copy of the format text. */
+void si_fmt_vformat(void *sret, const char *fmt, unsigned long len, ...)
+    EXPORT("_ZN3fmt3v127vformatENS0_17basic_string_viewIcEENS0_17basic_format_argsINS0_7contextEEE");
+void si_fmt_vformat(void *sret, const char *fmt, unsigned long len, ...)
+{
+    char **data = (char **)sret;
+    unsigned long *size = (unsigned long *)((char *)sret + 8);
+    unsigned long *cap = (unsigned long *)((char *)sret + 16);
+    char *buf = (char *)malloc(len + 2);
+    if (buf == NULL) {
+        *data = NULL;
+        *size = 0;
+        *cap = 0;
+        return;
+    }
+    for (unsigned long i = 0; i < len; i++) buf[i] = fmt[i];
+    buf[len] = 0;
+    *data = buf;
+    *size = len;
+    *cap = (len + 1) & ~1UL;
+}
+
+/* -------------------------------------------------------- libprocessgroup -- */
+
+/* No cgroup hierarchy in the container: group ids are plain pids. */
+int si_kill_pg_once(unsigned int uid, int initial_pid, int sig)
+    EXPORT("_Z20killProcessGroupOncejii");
 int si_kill_pg_once(unsigned int uid, int initial_pid, int sig)
 {
     (void)uid;
@@ -116,24 +112,24 @@ int si_kill_pg_once(unsigned int uid, int initial_pid, int sig)
     return kill(-initial_pid, sig);
 }
 
-__asm__(".globl _Z20killProcessGroupOncejii\n"
-        ".set _Z20killProcessGroupOncejii, si_kill_pg_once\n");
+int si_kill_pg(unsigned int uid, int initial_pid, int sig)
+    EXPORT("_Z16killProcessGroupjii");
+int si_kill_pg(unsigned int uid, int initial_pid, int sig)
+{
+    (void)uid;
+    if (initial_pid <= 0) return -1;
+    return kill(-initial_pid, sig);
+}
 
-__asm__(".globl _Z16killProcessGroupjii\n"
-        ".set _Z16killProcessGroupjii, si_kill_pg_once\n");
-
-/* The container has no cgroup hierarchy of its own: "not available" is the
- * truthful answer, and it makes init fall back to plain process groups. */
+int si_cgroups_available(void)
+    EXPORT("_Z16CgroupsAvailablev");
 int si_cgroups_available(void)
 {
     return 0;
 }
 
-__asm__(".globl _Z16CgroupsAvailablev\n"
-        ".set _Z16CgroupsAvailablev, si_cgroups_available\n");
-
-/* No cgroup hierarchy in the container: "controller not found" is the honest
- * answer, and init then falls back to the plain process-group path. */
+int si_cgroup_get_path(const void *name, void *path)
+    EXPORT("_Z23CgroupGetControllerPathRKNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEPS5_");
 int si_cgroup_get_path(const void *name, void *path)
 {
     (void)name;
@@ -141,8 +137,374 @@ int si_cgroup_get_path(const void *name, void *path)
     return 0;
 }
 
-__asm__(".globl _Z23CgroupGetControllerPathRKNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEPS5_\n"
-        ".set _Z23CgroupGetControllerPathRKNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEPS5_, si_cgroup_get_path\n");
+int si_cgroup_get_from_path(const void *name, void *path)
+    EXPORT("_Z27CgroupGetControllerFromPathRKNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEPS5_");
+int si_cgroup_get_from_path(const void *name, void *path)
+{
+    (void)name;
+    (void)path;
+    return 0;
+}
 
-__asm__(".globl _Z27CgroupGetControllerFromPathRKNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEPS5_\n"
-        ".set _Z27CgroupGetControllerFromPathRKNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEPS5_, si_cgroup_get_path\n");
+void si_remove_empty_pgs(void)
+    EXPORT("_Z27removeAllEmptyProcessGroupsv");
+void si_remove_empty_pgs(void)
+{
+}
+
+/* No cgroup files in the container: setting swappiness is a no-op. */
+void si_set_pg_swappiness(unsigned int uid, int pid, int value)
+    EXPORT("_Z25setProcessGroupSwappinessjii");
+void si_set_pg_swappiness(unsigned int uid, int pid, int value)
+{
+    (void)uid;
+    (void)pid;
+    (void)value;
+}
+
+void si_set_pg_soft(unsigned int uid, int pid, long limit)
+    EXPORT("_Z24setProcessGroupSoftLimitjil");
+void si_set_pg_soft(unsigned int uid, int pid, long limit)
+{
+    (void)uid;
+    (void)pid;
+    (void)limit;
+}
+
+void si_set_pg_hard(unsigned int uid, int pid, long limit)
+    EXPORT("_Z24setProcessGroupHardLimitjil");
+void si_set_pg_hard(unsigned int uid, int pid, long limit)
+{
+    (void)uid;
+    (void)pid;
+    (void)limit;
+}
+
+void si_set_pg_limit(unsigned int uid, int pid, long limit)
+    EXPORT("_Z20setProcessGroupLimitjil");
+void si_set_pg_limit(unsigned int uid, int pid, long limit)
+{
+    (void)uid;
+    (void)pid;
+    (void)limit;
+}
+
+/* No task profiles in the container: report "not applied". */
+int si_set_task_profiles(int pid, const void *profiles, int use_default)
+    EXPORT("_Z15SetTaskProfilesiRKNSt3__16vectorINS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEENS4_IS6_EEEEb");
+int si_set_task_profiles(int pid, const void *profiles, int use_default)
+{
+    (void)pid;
+    (void)profiles;
+    (void)use_default;
+    return 0;
+}
+
+int si_set_proc_profiles(int uid, int pid, const void *profiles)
+    EXPORT("_Z18SetProcessProfilesjiRKNSt3__16vectorINS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEENS4_IS6_EEEE");
+int si_set_proc_profiles(int uid, int pid, const void *profiles)
+{
+    (void)uid;
+    (void)pid;
+    (void)profiles;
+    return 0;
+}
+
+/* No cgroup: the "group id" is just the pid. */
+int si_create_pg(unsigned int uid, int pid, int lead)
+    EXPORT("_Z18createProcessGroupjib");
+int si_create_pg(unsigned int uid, int pid, int lead)
+{
+    (void)uid;
+    (void)lead;
+    return pid > 0 ? pid : -1;
+}
+
+int si_set_proc_profiles_il(int uid, int pid, const void *list)
+    EXPORT("_Z18SetProcessProfilesjiSt16initializer_listINSt3__117basic_string_viewIcNS0_11char_traitsIcEEEEE");
+int si_set_proc_profiles_il(int uid, int pid, const void *list)
+{
+    (void)uid;
+    (void)pid;
+    (void)list;
+    return 0;
+}
+
+/* Not an FBE device inside the container. */
+int si_is_fbe_enabled(void)
+    EXPORT("_Z12IsFbeEnabledv");
+int si_is_fbe_enabled(void)
+{
+    return 0;
+}
+
+/* android::base::Basename(string_view) -> std::string. Real: the part after the
+ * last slash, built as a long-mode libc++ string (no libc++ dependency). */
+void si_basename(void *sret, const char *p, unsigned long n)
+    EXPORT("_ZN7android4base8BasenameENSt3__117basic_string_viewIcNS1_11char_traitsIcEEEE");
+void si_basename(void *sret, const char *p, unsigned long n)
+{
+    char **data = (char **)sret;
+    unsigned long *size = (unsigned long *)((char *)sret + 8);
+    unsigned long *cap = (unsigned long *)((char *)sret + 16);
+    unsigned long i = n;
+    while (i > 0 && p[i - 1] != '/') i--;
+    unsigned long len = n - i;
+    char *buf = (char *)malloc(len + 2);
+    if (buf == NULL) {
+        *data = NULL;
+        *size = 0;
+        *cap = 0;
+        return;
+    }
+    for (unsigned long k = 0; k < len; k++) buf[k] = p[i + k];
+    buf[len] = 0;
+    *data = buf;
+    *size = len;
+    *cap = (len + 1) & ~1UL;
+}
+
+const char si_vendorsupport_stub[] = "sixiang-libvendorsupport-stub";
+
+/* android::base::Dirname(string_view) -> std::string. Real: everything before
+ * the last slash ("." when there is none). */
+void si_dirname(void *sret, const char *p, unsigned long n)
+    EXPORT("_ZN7android4base7DirnameENSt3__117basic_string_viewIcNS1_11char_traitsIcEEEE");
+void si_dirname(void *sret, const char *p, unsigned long n)
+{
+    char **data = (char **)sret;
+    unsigned long *size = (unsigned long *)((char *)sret + 8);
+    unsigned long *cap = (unsigned long *)((char *)sret + 16);
+    unsigned long i = n;
+    while (i > 0 && p[i - 1] != '/') i--;
+    unsigned long len = i > 0 ? i - 1 : 0;
+    const char *src = (len == 0) ? "." : p;
+    if (len == 0) len = 1;
+    char *buf = (char *)malloc(len + 2);
+    if (buf == NULL) {
+        *data = NULL;
+        *size = 0;
+        *cap = 0;
+        return;
+    }
+    for (unsigned long k = 0; k < len; k++) buf[k] = src[k];
+    buf[len] = 0;
+    *data = buf;
+    *size = len;
+    *cap = (len + 1) & ~1UL;
+}
+
+/* libvendorsupport's own entry points: no vendor data in the container. */
+int AVendorSupport_getVendorApiLevelOf(const char *name)
+{
+    (void)name;
+    return 0;
+}
+
+int AVendorSupport_getVendorApiLevel(void)
+{
+    return 0;
+}
+
+/* libdm: no device-mapper in the container. */
+int si_dm_get_name_uuid(unsigned long dev, void *name, void *uuid)
+    EXPORT("_ZN7android2dm12DeviceMapper20GetDeviceNameAndUuidEmPNSt3__112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEES9_");
+int si_dm_get_name_uuid(unsigned long dev, void *name, void *uuid)
+{
+    (void)dev;
+    (void)name;
+    (void)uuid;
+    return 0;
+}
+
+/* ------------------------------------------------- last 8 for init ------ */
+/* These are everything `init` still left undefined against the staged
+ * closure. Unlike the earlier probe stubs, the ones that matter are real. */
+
+static void si_make_string(void *sret, const char *src, unsigned long len)
+{
+    char **data = (char **)sret;
+    unsigned long *size = (unsigned long *)((char *)sret + 8);
+    unsigned long *cap = (unsigned long *)((char *)sret + 16);
+    char *buf = (char *)malloc(len + 2);
+    if (buf == NULL) {
+        *data = NULL;
+        *size = 0;
+        *cap = 0;
+        return;
+    }
+    for (unsigned long k = 0; k < len; k++) buf[k] = src[k];
+    buf[len] = 0;
+    *data = buf;
+    *size = len;
+    *cap = (len + 1) & ~1UL;
+}
+
+static int si_is_trim(char c)
+{
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' ||
+           c == '\v';
+}
+
+/* android::base::Trim(string_view) -> std::string. Real. */
+void si_trim_sv(void *sret, const char *p, unsigned long n)
+    EXPORT("_ZN7android4base4TrimINSt3__117basic_string_viewIcNS2_11char_traitsIcEEEEEENS2_12basic_stringIcS5_NS2_9allocatorIcEEEEOT_");
+void si_trim_sv(void *sret, const char *p, unsigned long n)
+{
+    unsigned long b = 0;
+    unsigned long e = n;
+    while (b < e && si_is_trim(p[b])) b++;
+    while (e > b && si_is_trim(p[e - 1])) e--;
+    si_make_string(sret, p + b, e - b);
+}
+
+/* android::base::Trim(std::string const&) -> std::string. Real. */
+void si_trim_str(void *sret, const void *str)
+    EXPORT("_ZN7android4base4TrimIRKNSt3__112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEEES8_OT_");
+void si_trim_str(void *sret, const void *str)
+{
+    const char *p = *(const char *const *)str;
+    unsigned long n = *(const unsigned long *)((const char *)str + 8);
+    if (p == NULL) n = 0;
+    si_trim_sv(sret, p, n);
+}
+
+/* android::base::Join(std::set<std::string>&, char const*) -> std::string.
+ * Diagnostics only; an empty (valid) string is safe. */
+void si_join_set(void *sret, const void *set, const void *sep)
+    EXPORT("_ZN7android4base4JoinIRNSt3__13setINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS2_4lessIS9_EENS7_IS9_EEEEPKcEES9_OT_T0_");
+void si_join_set(void *sret, const void *set, const void *sep)
+{
+    (void)set;
+    (void)sep;
+    si_make_string(sret, "", 0);
+}
+
+/* android::base::WriteFullyAtOffset(borrowed_fd, void const*, size_t, off64_t)
+ * -> bool. Real pwrite loop. */
+int si_write_at(const int fd, const void *buf, unsigned long len, long long off)
+    EXPORT("_ZN7android4base18WriteFullyAtOffsetENS0_11borrowed_fdEPKvml");
+int si_write_at(const int fd, const void *buf, unsigned long len, long long off)
+{
+    const char *p = (const char *)buf;
+    unsigned long done = 0;
+    while (done < len) {
+        ssize_t w = pwrite(fd, p + done, len - done, (long)off + (long)done);
+        if (w < 0) return 0;
+        if (w == 0) return 0;
+        done += (unsigned long)w;
+    }
+    return 1;
+}
+
+/* fs_mgr: the guest has no dynamic partitions; "super" is the AOSP default. */
+const char *si_super_name(void)
+    EXPORT("_Z31fs_mgr_get_super_partition_namev");
+const char *si_super_name(void)
+{
+    return "super";
+}
+
+/* backtrace: nothing to unwind into (no libbacktrace in the closure). */
+int si_backtrace(void **buf, int size)
+    EXPORT("_Z9backtracePPvi");
+int si_backtrace(void **buf, int size)
+{
+    (void)buf;
+    (void)size;
+    return 0;
+}
+
+/* libc gcov hooks: init is built with coverage instrumentation, but there is
+ * no gcov runtime here -- dumping is a no-op. */
+void si_gcov_dump(void) EXPORT("__gcov_dump");
+void si_gcov_dump(void)
+{
+}
+
+void si_gcov_flush(void) EXPORT("__gcov_flush");
+void si_gcov_flush(void)
+{
+}
+
+/* ------------------------------------------------------- crash reporter --- */
+/* When init dies we need to know *where*. Its own log is unavailable (the
+ * logger opens /dev/kmsg, which this sandbox cannot open), so the shim installs
+ * handlers that print the faulting pc/lr/sp to stderr. pc/lr minus init's load
+ * base (printed by mini_loader) names the exact instruction -- that is how the
+ * failing CHECK gets identified. */
+#if defined(__aarch64__)
+#include <ucontext.h>
+
+static int si_app_hex(unsigned long v, char *out)
+{
+    static const char dig[] = "0123456789abcdef";
+    char tmp[16];
+    int n = 0;
+    int o = 0;
+    if (v == 0) {
+        out[o++] = '0';
+        return o;
+    }
+    while (v != 0) {
+        tmp[n++] = dig[v & 0xf];
+        v >>= 4;
+    }
+    while (n > 0) out[o++] = tmp[--n];
+    return o;
+}
+
+static void si_report(int sig, void *pc, void *lr, void *sp)
+{
+    char b[256];
+    int o = 0;
+    const char *p = "si-crash: sig=";
+    while (*p) b[o++] = *p++;
+    o += si_app_hex((unsigned long)sig, b + o);
+    p = " pc=";
+    while (*p) b[o++] = *p++;
+    o += si_app_hex((unsigned long)pc, b + o);
+    p = " lr=";
+    while (*p) b[o++] = *p++;
+    o += si_app_hex((unsigned long)lr, b + o);
+    p = " sp=";
+    while (*p) b[o++] = *p++;
+    o += si_app_hex((unsigned long)sp, b + o);
+    b[o++] = '\n';
+    write(2, b, (unsigned long)o);
+}
+
+static void si_handler(int sig, siginfo_t *si, void *uc)
+{
+    (void)si;
+    ucontext_t *u = (ucontext_t *)uc;
+    si_report(sig, (void *)u->uc_mcontext.pc, (void *)u->uc_mcontext.regs[30],
+              (void *)u->uc_mcontext.sp);
+    _exit(97);
+}
+
+__attribute__((constructor)) static void si_ctor(void)
+{
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_sigaction = si_handler;
+    sa.sa_flags = SA_SIGINFO | SA_RESETHAND;
+    sigaction(SIGABRT, &sa, NULL);
+    sigaction(SIGSEGV, &sa, NULL);
+    sigaction(SIGBUS, &sa, NULL);
+    sigaction(SIGILL, &sa, NULL);
+    write(2, "si-shim: ready\n", 15);
+}
+
+/* init's LOG(FATAL)/CHECK reaches abort() through libbase's PLT, so when this
+ * library is preloaded the call lands here first and the caller's address is
+ * still in x30 -- that is the instruction inside init worth disassembling. */
+void si_abort(void) EXPORT("abort");
+void si_abort(void)
+{
+    unsigned long lr;
+    __asm__ volatile("mov %0, x30" : "=r"(lr));
+    si_report(0xdead, (void *)lr, (void *)lr, (void *)0);
+    _exit(96);
+}
+#endif

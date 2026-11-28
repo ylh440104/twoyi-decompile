@@ -37,14 +37,39 @@ app → sx init → sx wms → sx app N (每个窗口一个进程)
 - 要做完这一步，需要一份「libbinder 真实写出的 token 字节」作参照，而它在 app 进程内取不到；
   可行方向：系统侧（shell uid）取参照、或在 guest 里截获 `/dev/binder` 的写缓冲。
 
-### AOSP 启动栈：被环境挡住
+### AOSP 启动栈：符号闭包已闭合，卡在 root 能力
 
-- 用用户提供的 API 37 `init` 实跑（`sixiang/rom/init-probe.sh`）：linker 起来后卡在库闭包，
-  缺 `libvendorsupport.so`（本机任何路径都没有，属 API 37 新增）。
-- 换设备同源 API 33 `init`：**读不到**——真机 `/system/bin/init` 是 `0600 root:root`，
-  app uid 直接 `Permission denied`（本轮用 system shell 身份实测）。
-- 因此 `zygote` / `system_server` / `SurfaceFlinger` / `InputFlinger` 仍未启动；容器里跑的是
-  我们自己的 init / 窗口服务器 / 输入分发，形状对（进程 + surface + IPC），但不是 AOSP 的那套。
+- **闭包这一项已经完成，可复现判定**：
+
+  ```
+  $ OUT=/tmp/ir/sym bash sixiang/rom/symdiff.sh /tmp/ir
+  staged=/tmp/ir undef=553 defined=213328 missing=0
+  closure complete: every symbol init imports is defined
+  ```
+
+  `init` 导入的 553 个符号全部有定义（不是「补到不报错」，是扫描后 0 条未定义）。
+  做法是**叠加式** `libbase.so`：真 libbase 换 SONAME 成 `lbase.so` 由我们的库 `DT_NEEDED`，
+  我们的库只补缺的那些（`libvendorsupport`、`libdm`、`libprocessgroup` 的几个入口、
+  `Trim` / `WriteFullyAtOffset` / `Join(set)`、`__gcov_*`）。详见 `docs/ROM-PROBE.md`。
+
+- **跑起来的结果**：`mini_loader --interp linker64 init` 现在跳过整个符号墙、跑到
+  `init` 自己的代码（`si-shim: ready` 后 `rc=134`，即第一阶段 `mount(tmpfs,/dev)` 失败后的
+  `LOG(FATAL)`）。直接进第二阶段能看到它自己的日志：
+
+  ```
+  <6>init: init second stage started!
+  <3>init: Unable to write -1000 to /proc/1/oom_score_adj: open() failed: No such file or directory
+  <3>init: Could not read properties from '/plat_property_contexts': No such file or directory
+  ```
+
+- **剩下的阻塞不是代码**：`mount` 要 `CAP_SYS_ADMIN`、`/proc/1` 是宿主的 init、
+  `/dev/kmsg` 是 `0600 root`、属性上下文来自第一阶段的 bind mount、`/sys/fs/selinux` 不可读。
+  真机 `/system/bin/init` 本身是 `0600 root:root`，app uid 读都读不到。
+- `dalvikvm` 也探了：`/apex/com.android.art/bin/dalvikvm` 能执行，但
+  `Failed to initialize runtime`——独立起 ART 同样要 zygote 铺好的 boot image。
+- 因此 `zygote` / `system_server` / `SurfaceFlinger` 在这个沙箱里起不来；容器里跑的是
+  我们自己的 init / 窗口服务器 / 输入分发，形状对（pid 1 + 服务表 + 监督重生 + 进程 + surface + IPC），
+  不是 AOSP 的那套。`docs/ROM-PROBE.md` 第 4 节把每一条缺失都列了实测结果。
 
 ## 3. 怎么自己验一遍
 

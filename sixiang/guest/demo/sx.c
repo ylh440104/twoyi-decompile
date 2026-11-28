@@ -13,6 +13,13 @@
  *                  memfd), drawing on its own clock, receiving input from the
  *                  window server. Windows are therefore real guest tasks, not
  *                  regions painted by one painter.
+ *   sx sh          the guest's shell service: a *real* `toybox sh` behind two
+ *                  pipes, published on the abstract socket "<wm>-sh". The app's
+ *                  terminal attaches there and gets a byte pipe to that shell's
+ *                  stdin/stdout, so a line typed there is a real command with
+ *                  real output (and cd/vars survive between attaches).
+ *   sx sm          the guest's name service: name -> pid, so a service can find
+ *                  another one (wms registers itself before the first client).
  *
  * Process tree the app starts:
  *   app -> sx init -> sx wms -> sx app 0
@@ -1841,13 +1848,109 @@ static void sm_register(const char *svc)
 static int cmd_sh(void)
 {
     const char *root = env_str("SIXIANG_ROOT", ".");
-    logf_("sh", "ready (root=%s pid=%d)", root, (int)getpid());
-    for (int i = 0;; i++) {
-        struct timespec ts = {0, 5000000000L};
+    const char *linker = env_str("SIXIANG_LINKER", "");
+    const char *toybox = env_str("SIXIANG_TOYBOX", "");
+    const char *wm = env_str("SIXIANG_WM", "sixiang-wm");
+    char name[96];
+    snprintf(name, sizeof name, "%s-sh", wm);
+
+    signal(SIGPIPE, SIG_IGN);
+
+    /* The app attaches to this name; retry because init may start us before the
+     * window server has published SIXIANG_WM (it does not, but the socket is
+     * cheap to re-try). */
+    int srv = -1;
+    for (int i = 0; i < 50; i++) {
+        srv = sock_srv(name);
+        if (srv >= 0) break;
+        struct timespec ts = {0, 100000000L};
         nanosleep(&ts, NULL);
-        if ((i % 6) == 0) logf_("sh", "alive %ds", (i + 1) * 5);
     }
-    return 0;
+    if (srv < 0) {
+        logf_("sh", "cannot listen on %s (errno %d)", name, errno);
+        return 1;
+    }
+
+    int pin[2], pout[2];
+    if (pipe(pin) != 0 || pipe(pout) != 0) {
+        logf_("sh", "pipe: %s", strerror(errno));
+        return 1;
+    }
+
+    pid_t p = fork();
+    if (p == 0) {
+        dup2(pin[0], 0);
+        dup2(pout[1], 1);
+        dup2(pout[1], 2);
+        close(pin[0]); close(pin[1]);
+        close(pout[0]); close(pout[1]);
+        close(srv);
+        if (chdir(root) != 0) { /* the root is advisory; carry on */ }
+        char *argv[6];
+        int n = 0;
+        /* toybox is a real bionic binary; the real linker64 loads it, exactly
+         * like the window apps. No execve of app data, no root. */
+        if (*linker) argv[n++] = (char *)linker;
+        argv[n++] = (char *)toybox;
+        argv[n++] = (char *)"sh";
+        argv[n] = NULL;
+        execv(argv[0], argv);
+        fprintf(stderr, "sh: exec %s: %s\n", argv[0], strerror(errno));
+        _exit(127);
+    }
+    if (p < 0) {
+        logf_("sh", "fork: %s", strerror(errno));
+        return 1;
+    }
+    close(pin[0]);
+    close(pout[1]);
+    logf_("sh", "ready (root=%s pid=%d shell=%d)", root, (int)getpid(), (int)p);
+
+    int dead = 0;
+    char buf[512];
+    while (!dead) {
+        int cli = accept(srv, NULL, NULL);
+        if (cli < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        logf_("sh", "terminal attached");
+        for (;;) {
+            struct pollfd pfd[2] = {{cli, POLLIN, 0}, {pout[0], POLLIN, 0}};
+            if (poll(pfd, 2, 500) < 0 && errno != EINTR) break;
+
+            if (pfd[0].revents & (POLLIN | POLLHUP)) {
+                ssize_t n = read(cli, buf, sizeof buf);
+                if (n <= 0) break;
+                for (ssize_t off = 0; off < n;) {
+                    ssize_t w = write(pin[1], buf + off, (size_t)(n - off));
+                    if (w <= 0) break;
+                    off += w;
+                }
+            }
+            if (pfd[1].revents & (POLLIN | POLLHUP)) {
+                ssize_t n = read(pout[0], buf, sizeof buf);
+                if (n <= 0) break;
+                for (ssize_t off = 0; off < n;) {
+                    ssize_t w = write(cli, buf + off, (size_t)(n - off));
+                    if (w <= 0) break;
+                    off += w;
+                }
+            }
+            int st = 0;
+            if (waitpid(p, &st, WNOHANG) == p) {
+                logf_("sh", "shell exited status=%d", WEXITSTATUS(st));
+                dead = 1;
+                break;
+            }
+        }
+        close(cli);
+        if (!dead) logf_("sh", "terminal detached (shell kept)");
+    }
+
+    kill(p, SIGTERM);
+    close(srv);
+    return dead ? 1 : 0;
 }
 
 int main(int argc, char **argv)
