@@ -15,13 +15,14 @@
 | guest 有自己的 init：`init.rc` → 属性 → 服务表 → 监督重生 | `init: rc: service wms …` / `init: rc: service sh …` / `init: boot complete (2 services)` |
 | 键盘/文本进 guest，由 guest 用自带点阵字库渲染 | `PASS: typed text reached the guest` |
 | 原始 binder parcel 能从 guest 交到宿主、由宿主在自己的 binder_proc 里发出，并**到达真实节点** | 假 code → `-74 UNKNOWN_TRANSACTION`（`PASS: a raw guest parcel reached the real servicemanager`） |
+| 被监督的第二个服务 `sx sh` 是**真的 `toybox sh`**：两个 pipe 接到它的 stdin/stdout，app 的「终端」通过 abstract socket `<wm>-sh` 直连 | CI `46199159436`（10/10 PASS，`PASS: the container shell service is live and attached`）；本机 `sx sh` + 客户端实测 `echo hello-from-container` / `pwd` 原样返回，client 断开后 shell 存活 |
 
 进程树：
 
 ```
 app → sx init → sx wms → sx app N (每个窗口一个进程)
                         → toybox …（图标 3..15 是真的 toybox 进程）
-       └──────→ sx sh（第二个被监督的服务）
+       └──────→ sx sh → toybox sh   （第二个被监督的服务，真 shell）
 ```
 
 ## 2. 没达成的两处（硬缺口）
