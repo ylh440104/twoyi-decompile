@@ -1201,6 +1201,7 @@ public class MainActivity extends Activity {
         String rc = "setprop ro.sixiang.version 2\n"
                 + "setprop ro.sixiang.density " + "100" + "\n"
                 + "service wms sx wms\n"
+                + "service sm sx sm\n"
                 + "service sh sx sh\n";
         OutputStream o = new FileOutputStream(f);
         try {

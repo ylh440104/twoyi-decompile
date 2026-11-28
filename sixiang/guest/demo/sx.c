@@ -1463,6 +1463,8 @@ static void host_line(char *line, int *dirty)
 
 /* ------------------------------------------------------------------- main */
 
+static void sm_register(const char *svc);
+
 static int cmd_wms(void)
 {
     const char *ctl = env_str("SIXIANG_CTL", "");
@@ -1510,6 +1512,7 @@ static int cmd_wms(void)
         return 3;
     }
 
+    sm_register("wms");
     wline(g_ctl, "hello %d %d %d %d\n", (int)getpid(), g_w, g_h, NSLOT);
     logf_("wms", "up %dx%d dpi=%d tiles=%dx%d labels=%d applets=%d pid=%d wm=%s",
           g_w, g_h, g_s * 100, g_tw, g_th, g_nlabels, g_napplets, (int)getpid(), wm);
@@ -1747,6 +1750,89 @@ static int cmd_app(int kind)
     }
 }
 
+/* ------------------------------------------------------------ servicemanager
+ * The guest's own service registry: name -> pid over an abstract socket. It is
+ * what `servicemanager` does for Android, at the scale this container needs,
+ * and it makes the boot a real multi-service stack (sm, logd-ish sh, wms).
+ */
+static int cmd_sm(void)
+{
+    const char *name = env_str("SIXIANG_SM", "sixiang-sm");
+    int srv = sock_srv(name);
+    if (srv < 0) {
+        logf_("sm", "listen @%s: %s", name, strerror(errno));
+        return 2;
+    }
+    logf_("sm", "ready @%s pid=%d", name, (int)getpid());
+    char reg[32][24];
+    int pids[32];
+    int n = 0;
+    for (;;) {
+        int fd = accept(srv, NULL, NULL);
+        if (fd < 0) {
+            struct timespec ts = {0, 100 * 1000 * 1000};
+            nanosleep(&ts, NULL);
+            continue;
+        }
+        char buf[160];
+        ssize_t r = read(fd, buf, sizeof buf - 1);
+        if (r > 0) {
+            buf[r] = 0;
+            buf[strcspn(buf, "\r\n")] = 0;
+            if (strncmp(buf, "add ", 4) == 0) {
+                char nm[24];
+                int pid = 0;
+                if (sscanf(buf + 4, "%23s %d", nm, &pid) == 2 && n < 32) {
+                    snprintf(reg[n], sizeof reg[n], "%s", nm);
+                    pids[n] = pid;
+                    n++;
+                    logf_("sm", "add %s pid=%d (%d services)", nm, pid, n);
+                    wline(fd, "ok\n");
+                } else {
+                    wline(fd, "err\n");
+                }
+            } else if (strncmp(buf, "get ", 4) == 0) {
+                int found = -1;
+                for (int i = 0; i < n; i++)
+                    if (strcmp(reg[i], buf + 4) == 0) found = pids[i];
+                logf_("sm", "get %s -> %d", buf + 4, found);
+                wline(fd, "%d\n", found);
+            } else if (strncmp(buf, "list", 4) == 0) {
+                for (int i = 0; i < n; i++) wline(fd, "%s %d\n", reg[i], pids[i]);
+                wline(fd, ".\n");
+            }
+        }
+        close(fd);
+    }
+    return 0;
+}
+
+/* Client side: register this process under a name. */
+static void sm_register(const char *svc)
+{
+    const char *nm = env_str("SIXIANG_SM", "sixiang-sm");
+    int fd = -1;
+    for (int i = 0; i < 40; i++) {          /* sm may still be binding */
+        fd = sock_conn(nm);
+        if (fd >= 0) break;
+        struct timespec ts = {0, 100 * 1000 * 1000};
+        nanosleep(&ts, NULL);
+    }
+    if (fd < 0) {
+        logf_("wms", "sm: cannot reach @%s (%d)", nm, fd);
+        return;
+    }
+    wline(fd, "add %s %d\n", svc, (int)getpid());
+    char buf[32];
+    ssize_t r = read(fd, buf, sizeof buf - 1);
+    if (r > 0) {
+        buf[r] = 0;
+        buf[strcspn(buf, "\r\n")] = 0;
+        logf_("wms", "sm: registered %s -> %s", svc, buf);
+    }
+    close(fd);
+}
+
 /* ------------------------------------------------------------------- sh --
  * A second service in the guest's table: it stays up, prints a line, and is
  * restarted by init when it dies. Enough to show the boot is a service table
@@ -1771,6 +1857,7 @@ int main(int argc, char **argv)
     if (strcmp(mode, "wms") == 0) return cmd_wms();
     if (strcmp(mode, "app") == 0) return cmd_app(argc > 2 ? atoi(argv[2]) : 0);
     if (strcmp(mode, "sh") == 0) return cmd_sh();
+    if (strcmp(mode, "sm") == 0) return cmd_sm();
     fprintf(stderr, "sx: unknown mode '%s' (want init|wms|app)\n", mode);
     return 2;
 }
