@@ -294,5 +294,7 @@ if grep -q ': text=' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: typed text never reached the guest"
 fi
-[ "$ok" = "9" ] && exit 0
+# The number below is the number of checks above: every PASS adds one, so a
+# single FAIL makes the count disagree and the step go red.
+[ "$ok" = "10" ] && exit 0
 exit 1
