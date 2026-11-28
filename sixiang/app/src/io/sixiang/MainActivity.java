@@ -943,16 +943,27 @@ public class MainActivity extends Activity {
         }
 
         /**
-         * The guest pixel -> view transform, in the log, so an automated test can
-         * tap a specific guest pixel instead of guessing from the device size.
+         * The guest pixel -> *screen* transform, in the log, so an automated test
+         * can tap a specific guest pixel instead of guessing from the device size.
+         * Posted, because getLocationOnScreen is only meaningful after layout.
          */
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
             super.onSizeChanged(w, h, ow, oh);
+            post(new Runnable() {
+                public void run() {
+                    reportGeom();
+                }
+            });
+        }
+
+        void reportGeom() {
             float s = scale();
-            if (s <= 0) return;
-            int left = (int) ((w - fbW * s) / 2f);
-            int top = (int) ((h - fbH * s) / 2f);
+            if (s <= 0 || getWidth() <= 0 || getHeight() <= 0) return;
+            int[] loc = new int[2];
+            getLocationOnScreen(loc);
+            int left = loc[0] + (int) ((getWidth() - fbW * s) / 2f);
+            int top = loc[1] + (int) ((getHeight() - fbH * s) / 2f);
             say("view: s=" + String.format(java.util.Locale.US, "%.3f", s)
                     + " l=" + left + " t=" + top);
         }

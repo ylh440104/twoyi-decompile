@@ -141,9 +141,9 @@ sleep 12
 log ""
 log "== tap into the guest screen (guest coordinates) =="
 GEOM=$(adb logcat -d -s SiXiang:V 2>/dev/null | grep -o 'view: s=[0-9.]* l=[0-9]* t=[0-9]*' | tail -1)
-S=$(echo "$GEOM" | sed -n 's/.*s=\([0-9.]*\).*//p')
-L=$(echo "$GEOM" | sed -n 's/.*l=\([0-9]*\).*//p')
-T=$(echo "$GEOM" | sed -n 's/.*t=\([0-9]*\).*//p')
+S=$(echo "$GEOM" | tr ' ' '\n' | sed -n 's/^s=//p')
+L=$(echo "$GEOM" | tr ' ' '\n' | sed -n 's/^l=//p')
+T=$(echo "$GEOM" | tr ' ' '\n' | sed -n 's/^t=//p')
 log "geometry: ${GEOM:-<none>}"
 if [ -n "$S" ] && [ -n "$L" ] && [ -n "$T" ]; then
     tapg() {
