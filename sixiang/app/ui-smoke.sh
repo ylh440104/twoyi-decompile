@@ -242,6 +242,18 @@ if grep -q ' touch ' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: no input reached a window process"
 fi
+# R8: the guest asked the host to run a raw binder transaction and parsed the
+# reply (the device's own service list, read through the app's connection).
+LISTN=$(grep -oE 'binder listServices: [0-9]+' "$OUT/logcat.txt" 2>/dev/null | tail -1 | grep -oE '[0-9]+')
+if [ -n "$LISTN" ] && [ "$LISTN" -gt 20 ]; then
+    log "PASS: the guest read $LISTN system services through the host's binder relay"
+    ok=$((ok + 1))
+elif grep -q 'binder object: type=' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: the guest ran a raw parcel transaction and parsed a binder object"
+    ok=$((ok + 1))
+else
+    log "FAIL: the raw binder relay produced nothing usable"
+fi
 # Keyboard path: the app's text must reach the guest's renderer.
 if grep -q ': text=' "$OUT/logcat.txt" 2>/dev/null; then
     log "PASS: typed text reached the guest"
@@ -249,5 +261,5 @@ if grep -q ': text=' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: typed text never reached the guest"
 fi
-[ "$ok" = "7" ] && exit 0
+[ "$ok" = "8" ] && exit 0
 exit 1

@@ -198,7 +198,7 @@ static const char *env_str(const char *k, const char *def)
 
 static void logf_(const char *who, const char *fmt, ...)
 {
-    char buf[256];
+    char buf[4096];
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(buf, sizeof buf, fmt, ap);
@@ -630,7 +630,7 @@ struct client {
     int w, h, x, y, z;
     uint32_t *px;
     char title[16];
-    char rx[256];
+    char rx[8192];
     size_t rxlen;
 };
 
@@ -653,6 +653,10 @@ static int g_desk;                   /* 1 = windows rolled up, desktop visible *
 static int g_tile = -1;              /* highlighted tile (recents) */
 static char g_input[24];
 static int g_inlen;
+/* Filled once the guest has read the real system service list through the
+ * host's binder connection (R8): shown in the guest's own status bar. */
+static char g_svc[16];
+static int g_nsvc;
 static int g_tx = -1, g_ty = -1, g_age = -1;
 
 static char g_labels[NTILE][16];
@@ -868,6 +872,134 @@ static void launch_tile(int idx)
     }
 }
 
+/* ---------------------------------------------------------------- hex ---- */
+
+static int hexval_(int c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static int unhex_(const char *s, uint8_t *out, int cap)
+{
+    int n = 0;
+    while (s[0] && s[1] && n < cap) {
+        int hi = hexval_(s[0]), lo = hexval_(s[1]);
+        if (hi < 0 || lo < 0) break;
+        out[n++] = (uint8_t)((hi << 4) | lo);
+        s += 2;
+    }
+    return n;
+}
+
+static void hexenc_(const uint8_t *b, int n, char *out, int cap)
+{
+    static const char H[] = "0123456789abcdef";
+    int o = 0;
+    for (int i = 0; i < n && o + 2 < cap; i++) {
+        out[o++] = H[b[i] >> 4];
+        out[o++] = H[b[i] & 15];
+    }
+    out[o] = 0;
+}
+
+/* -------------------------------------------------- raw binder (R8) ----- */
+
+/*
+ * Two real transactions, executed by the app on its own binder connection:
+ *   sm #4 listServices(0)   -> String16[]  (the device's whole service list)
+ *   sm #2 checkService("activity") -> flat_binder_object
+ * Neither is something the guest can do itself: the driver answers
+ * BR_DEAD_REPLY for a transaction issued by another process on a borrowed fd.
+ */
+static void binder_raw_probe(void)
+{
+    uint8_t p[192];
+    char hx[512];
+    int n = 0;
+    n = (int)put_u32(p, (size_t)n, 0);                 /* strict mode policy */
+    n = (int)put_s16(p, (size_t)n, "android.os.IServiceManager");
+    n = (int)put_u32(p, (size_t)n, 0);                 /* dumpPriority */
+    hexenc_(p, n, hx, (int)sizeof hx);
+    wline(g_ctl, "btxn sm 4 %s\n", hx);
+
+    n = 0;
+    n = (int)put_u32(p, (size_t)n, 0);
+    n = (int)put_s16(p, (size_t)n, "android.os.IServiceManager");
+    n = (int)put_s16(p, (size_t)n, "activity");
+    hexenc_(p, n, hx, (int)sizeof hx);
+    wline(g_ctl, "btxn sm 2 %s\n", hx);
+    logf_("wms", "binder: 2 个原始 parcel 事务已交给宿主（listServices / checkService）");
+}
+
+static void binder_reply(char *line)
+{
+    int st = 0;
+    char hex[7000];
+    hex[0] = 0;
+    if (sscanf(line + 5, "%d %6999s", &st, hex) < 1) return;
+    if (st <= 0) {
+        logf_("wms", "binder relay: status=%d", st);
+        return;
+    }
+    uint8_t buf[3200];
+    int n = unhex_(hex, buf, (int)sizeof buf);
+    logf_("wms", "binder relay: %d B 回报（首字节 %02x %02x %02x %02x）", n,
+          n > 0 ? buf[0] : 0, n > 1 ? buf[1] : 0, n > 2 ? buf[2] : 0,
+          n > 3 ? buf[3] : 0);
+
+    /* listServices() replies with a String16 vector. Depending on the AIDL
+     * version it starts at offset 0 or after a status word, so try both. */
+    for (int off = 0; off <= 8; off += 4) {
+        int count = 0;
+        if (off + 4 > n) break;
+        memcpy(&count, buf + off, 4);
+        if (count <= 0 || count > 2000) continue;
+        int p = off + 4, got = 0, nn = 0;
+        char names[220];
+        names[0] = 0;
+        for (int i = 0; i < count; i++) {
+            int len = 0;
+            if (p + 4 > n) break;
+            memcpy(&len, buf + p, 4);
+            p += 4;
+            if (len < 0 || len > 64 || p + len * 2 + 2 > n) break;
+            char nm[66];
+            for (int j = 0; j < len; j++) {
+                uint16_t c = 0;
+                memcpy(&c, buf + p + j * 2, 2);
+                nm[j] = (char)(c & 0x7f);
+            }
+            nm[len] = 0;
+            p += len * 2 + 2;
+            if (got < 10 && nn < (int)sizeof names - 24)
+                nn += snprintf(names + nn, sizeof names - (size_t)nn, "%s ", nm);
+            got++;
+        }
+        if (got >= 1) {
+            g_nsvc = count;
+            snprintf(g_svc, sizeof g_svc, "SVC %d", count);
+            logf_("wms", "binder listServices: %d 个服务，前缀: %s", count, names);
+            return;
+        }
+    }
+
+    /* Not a list: checkService() answers with a flat_binder_object, which the
+     * driver rewrote into a handle belonging to the host process. */
+    for (int off = 0; off + 12 <= n; off += 4) {
+        uint32_t t = 0, h = 0;
+        memcpy(&t, buf + off, 4);
+        memcpy(&h, buf + off + 8, 4);
+        if (t == 1 || t == 2) {
+            logf_("wms", "binder object: type=%u %s=%u", t,
+                  t == 2 ? "handle" : "ptr", h);
+            break;
+        }
+    }
+}
+
 /* ------------------------------------------------------------- compositing */
 
 static void draw_system_bar(canv *c, int t)
@@ -881,6 +1013,10 @@ static void draw_system_bar(canv *c, int t)
     snprintf(clock, sizeof clock, "%02d.%02d", tm.tm_hour, tm.tm_min);
     c_text(c, g_w - g_pad - t_width(clock, 2), g_hh / 2 - 5, clock, 2,
            rgb(0xd8, 0xe6, 0xf0));
+    if (g_nsvc > 0) {
+        c_text(c, g_w / 2 - t_width(g_svc, 2) / 2, g_hh / 2 - 5, g_svc, 2,
+               rgb(0x57, 0xe3, 0x9a));
+    }
     (void)t;
 }
 
@@ -1076,7 +1212,7 @@ static void client_read(int i)
 {
     struct client *c = &g_cl[i];
     if (c->fd <= 0) return;
-    char buf[256];
+    char buf[4096];
     struct iovec iov;
     iov.iov_base = buf;
     iov.iov_len = sizeof buf - 1;
@@ -1216,8 +1352,11 @@ static void host_line(char *line, int *dirty)
             g_binder_fd = g_pending_fd;
             g_pending_fd = -1;
             if (rc == 0) binder_probe(g_binder_fd);
+            binder_raw_probe();
             wline(g_ctl, "req activity\n");
         }
+    } else if (strncmp(line, "btxr", 4) == 0) {
+        binder_reply(line);
     } else if (strncmp(line, "fbuf ", 5) == 0) {
         int s = atoi(line + 5);
         if (g_pending_fd >= 0 && s >= 0 && s < NSLOT) {
@@ -1292,7 +1431,7 @@ static int cmd_wms(void)
     struct timespec ts;
     ts.tv_sec = 0;
     ts.tv_nsec = 1000000000L / fps;
-    char rx[256];
+    char rx[8192];
     size_t rxlen = 0;
 
     for (int t = 0;; t++) {
@@ -1300,7 +1439,7 @@ static int cmd_wms(void)
         for (;;) {
             struct pollfd pf = {g_ctl, POLLIN, 0};
             if (poll(&pf, 1, 0) <= 0) break;
-            char buf[256];
+            char buf[4096];
             struct iovec iov;
             iov.iov_base = buf;
             iov.iov_len = sizeof buf - 1;

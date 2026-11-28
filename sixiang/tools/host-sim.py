@@ -94,6 +94,11 @@ def main():
                                  [(socket.SOL_SOCKET, socket.SCM_RIGHTS,
                                    array.array("i", [fd]))])
                 conn.sendmsg([("text %s\n" % args.keys).encode()])
+                # Hand over a (stand-in) binder fd the way the app does, so the
+                # guest runs its raw-parcel probe against us.
+                conn.sendmsg([b"binder\n"],
+                             [(socket.SOL_SOCKET, socket.SCM_RIGHTS,
+                               array.array("i", [fds[0]]))])
                 sent_slots = True
             elif text.startswith("frame "):
                 slot = int(text.split()[1])
@@ -108,6 +113,22 @@ def main():
                 wins.append(text)
             elif text.startswith("req "):
                 conn.sendall(b"req-ack\n")
+            elif text.startswith("btxn "):
+                # Stand-in for the host's raw binder relay (R8): answer
+                # IServiceManager.listServices(0) with a String16 vector.
+                parts = text.split(" ")
+                code = int(parts[2]) if len(parts) > 2 else 0
+                if code == 4:
+                    names = ["activity", "package", "window", "input",
+                             "power", "display", "media.camera"]
+                    body = struct.pack("<i", len(names))
+                    for nm in names:
+                        body += struct.pack("<i", len(nm))
+                        body += nm.encode("utf-16-le") + b"\x00\x00"
+                    body += b"\x00" * ((4 - len(body) % 4) % 4)
+                    conn.sendall(("btxr %d %s\n" % (len(body), body.hex())).encode())
+                else:
+                    conn.sendall(b"btxr 0\n")
 
         # 2. script the taps
         now = time.time() - t0

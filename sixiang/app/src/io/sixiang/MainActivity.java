@@ -650,6 +650,8 @@ public class MainActivity extends Activity {
             } else if (line.startsWith("win ")) {
                 String[] p = line.trim().split("\\s+", 3);
                 setTasks(Integer.parseInt(p[1]), p.length > 2 ? p[2] : "-");
+            } else if (line.startsWith("btxn ")) {
+                onBinderTxn(line.substring(5).trim());
             } else {
                 say("  ctl: " + line);
             }
@@ -802,6 +804,51 @@ public class MainActivity extends Activity {
                 else status.setText("窗口 " + n + " · " + top);
             }
         });
+    }
+
+    /**
+     * R8, the arbitrary-parcel half: the guest picks a service, a transaction
+     * code and the parcel bytes; this process runs that transaction on its own
+     * binder connection (the guest's own attempt gets BR_DEAD_REPLY) and hands
+     * the reply back byte for byte.
+     */
+    private void onBinderTxn(String rest) {
+        String[] p = rest.split(" ", 3);
+        if (p.length < 2) return;
+        final String target = p[0];
+        final int code;
+        try {
+            code = Integer.parseInt(p[1].trim());
+        } catch (Throwable t) {
+            return;
+        }
+        final byte[] in = p.length > 2 ? BinderBridge.unhex(p[2].trim()) : new byte[0];
+        new Thread(new Runnable() {
+            public void run() {
+                if (!BinderBridge.load()) {
+                    send("btxr -8");
+                    return;
+                }
+                int h = 0;
+                if (!"sm".equals(target)) {
+                    h = BinderBridge.rawService(target);
+                    if (h < 0) {
+                        say("btxn: 服务 " + target + " 拿不到句柄 (" + h + ")");
+                        send("btxr -9");
+                        return;
+                    }
+                }
+                byte[] out = new byte[3072];
+                int n = BinderBridge.rawTxn(h, code, in, out);
+                if (n < 0) {
+                    say("btxn " + target + " #" + code + " -> 错误 " + n);
+                    send("btxr " + n);
+                } else {
+                    say("btxn " + target + " #" + code + " -> " + n + " B");
+                    send("btxr " + n + (n > 0 ? " " + BinderBridge.hex(out, n) : ""));
+                }
+            }
+        }).start();
     }
 
     private void focus(int idx) {

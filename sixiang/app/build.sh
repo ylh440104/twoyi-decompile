@@ -121,7 +121,8 @@ if [ -n "${SIXIANG_NDK_BIN:-}" ] && [ -f sixiang/jni/binder_bridge.c ]; then
         fi
         if ! "$cc" -O2 -fPIC -shared -Wall \
                 -o "$WORK/stage/lib/$abi/libsixiang_binder.so" \
-                sixiang/jni/binder_bridge.c -lbinder_ndk; then
+                sixiang/jni/binder_bridge.c sixiang/jni/binder_raw.c \
+                -lbinder_ndk; then
             echo "  (binder relay failed to build for $abi; APK still ships)"
             rm -f "$WORK/stage/lib/$abi/libsixiang_binder.so"
             break
