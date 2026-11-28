@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 typedef uint64_t bptr_t;
@@ -114,7 +115,19 @@ static int ensure_open(void)
     }
     uint32_t max = 0;
     ioctl(fd, BINDER_SET_MAX_THREADS, &max);
-    fprintf(stderr, "sixiang_binder: raw fd=%d protocol=%d\n", fd, v.protocol_version);
+
+    /* The driver allocates *incoming* transaction buffers inside this
+     * process's mapping; without the mmap a reply cannot be delivered at all
+     * (the sender would get BR_FAILED_REPLY). libbinder maps 1MB the same way. */
+    void *map = mmap(NULL, 1024 * 1024, PROT_READ,
+                     MAP_PRIVATE | MAP_NORESERVE, fd, 0);
+    if (map == MAP_FAILED) {
+        fprintf(stderr, "sixiang_binder: mmap /dev/binder: %s\n", strerror(errno));
+        close(fd);
+        return -errno;
+    }
+    fprintf(stderr, "sixiang_binder: raw fd=%d protocol=%d map=%p\n", fd,
+            v.protocol_version, map);
     g_fd = fd;
     return 0;
 }
