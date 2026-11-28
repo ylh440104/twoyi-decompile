@@ -754,6 +754,59 @@ static int nwin(void)
     return n;
 }
 
+/* The host's "system" panel asks for the live service table. The registry lives
+ * in `sx sm`, so wms is only a relay: it queries sm and forwards the pairs. */
+static void report_services(void)
+{
+    const char *smn = env_str("SIXIANG_SM", "sixiang-sm");
+    char buf[768];
+    int total = 0;
+    int fd = sock_conn(smn);
+
+    if (fd >= 0) {
+        if (write(fd, "list\n", 5) != 5) {
+            close(fd);
+            fd = -1;
+        }
+    }
+    if (fd < 0) {
+        wline(g_ctl, "svc 0\n");
+        wline(g_ctl, "svcend\n");
+        return;
+    }
+    for (;;) {
+        if (total >= (int)sizeof buf - 1) break;
+        ssize_t r = read(fd, buf + total, (size_t)(sizeof buf - 1 - total));
+        if (r <= 0) break;
+        total += (int)r;
+        buf[total] = 0;
+        if (strstr(buf, "\n.\n") != NULL || strcmp(buf, ".\n") == 0) break;
+    }
+    close(fd);
+    buf[total] = 0;
+
+    int count = 0;
+    char name[64];
+    int pid = 0;
+    const char *p = buf;
+    while (*p != 0) {
+        if (sscanf(p, "%63s %d", name, &pid) == 2) count++;
+        const char *nl = strchr(p, '\n');
+        if (nl == NULL) break;
+        p = nl + 1;
+    }
+    wline(g_ctl, "svc %d\n", count);
+    p = buf;
+    while (*p != 0) {
+        if (sscanf(p, "%63s %d", name, &pid) == 2) wline(g_ctl, "svcitem %s %d\n", name, pid);
+        const char *nl = strchr(p, '\n');
+        if (nl == NULL) break;
+        p = nl + 1;
+    }
+    wline(g_ctl, "svcend\n");
+    logf_("wms", "service table: %d entries", count);
+}
+
 static void report_windows(void)
 {
     char buf[192];
@@ -1498,6 +1551,8 @@ static void host_line(char *line, int *dirty)
     } else if (strncmp(line, "drag ", 5) == 0) {
         int ph = -1, x = 0, y = 0;
         if (sscanf(line + 5, "%d %d %d", &ph, &x, &y) == 3) input_drag(ph, x, y);
+    } else if (strncmp(line, "svcs", 4) == 0) {
+        report_services();
     } else if (strncmp(line, "task ", 5) == 0) {
         focus_task(atoi(line + 5));
     } else if (strncmp(line, "focus ", 6) == 0) {

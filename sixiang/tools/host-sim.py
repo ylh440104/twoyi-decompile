@@ -38,6 +38,8 @@ def main():
     ap.add_argument("--close", action="append", default=[], help="seconds: send close")
     ap.add_argument("--drag", action="append", default=[],
                     help="seconds:x1,y1:x2,y2 -- drag a title bar")
+    ap.add_argument("--svcs", type=float, default=0.0,
+                    help="seconds: ask the guest for its service table")
     ap.add_argument("--keys", default="HELLO")
     ap.add_argument("--ppm", default="")
     ap.add_argument("--seconds", type=float, default=12.0)
@@ -73,6 +75,8 @@ def main():
         drags.append((float(when), x1, y1, x2, y2))
     drags.sort()
     drag_i = 0
+    svcs_sent = False
+    svc_lines = []
     close_i = 0
     t0 = time.time()
     frames = 0
@@ -119,6 +123,13 @@ def main():
                     pass
             elif text.startswith("launch "):
                 launches.append(text)
+            elif text.startswith("svc "):
+                print("host: " + text.strip(), flush=True)
+                svc_lines.clear()
+            elif text.startswith("svcitem "):
+                svc_lines.append(text.strip())
+            elif text.startswith("svcend"):
+                print("host: service table -> " + ("; ".join(svc_lines) or "<empty>"), flush=True)
             elif text.startswith("win "):
                 wins.append(text)
             elif text.startswith("req "):
@@ -150,6 +161,14 @@ def main():
             except OSError:
                 break
             tap_i += 1
+
+        if sent_slots and args.svcs and not svcs_sent and now >= args.svcs:
+            print("host: svcs", flush=True)
+            try:
+                conn.sendall(b"svcs\n")
+            except OSError:
+                break
+            svcs_sent = True
 
         if sent_slots and close_i < len(closes) and now >= closes[close_i]:
             print("host: close (the app's button)", flush=True)

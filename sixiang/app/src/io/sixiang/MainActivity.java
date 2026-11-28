@@ -114,6 +114,13 @@ public class MainActivity extends Activity {
     private volatile boolean shUp;
     private volatile boolean shellRun;
 
+    /* The "system" panel: the guest's live service table, asked for over the ctl
+     * socket (`svcs` -> `svc <n>` / `svcitem <name> <pid>` / `svcend`). */
+    private TextView sysPanel;
+    private boolean sysOn;
+    private int svcCount;
+    private StringBuilder svcBuf;
+
     private LocalServerSocket server;
     private LocalSocket conn;
     private OutputStream toGuest;
@@ -264,6 +271,16 @@ public class MainActivity extends Activity {
                         consoleScroll.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
             }
         }));
+        controls.addView(btn("系统", new View.OnClickListener() {
+            public void onClick(View v) {
+                sysOn = !sysOn;
+                sysPanel.setVisibility(sysOn ? View.VISIBLE : View.GONE);
+                if (sysOn) {
+                    sysPanel.setText("查询容器服务…");
+                    send("svcs");
+                }
+            }
+        }));
         root.addView(controls);
 
         console = new TextView(this);
@@ -278,6 +295,15 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (128 * d));
         clp.topMargin = pad;
         root.addView(consoleScroll, clp);
+
+        sysPanel = new TextView(this);
+        sysPanel.setTextSize(10);
+        sysPanel.setTypeface(Typeface.MONOSPACE);
+        sysPanel.setTextColor(0xFF9FD8FF);
+        sysPanel.setBackgroundColor(0xFF0A1018);
+        sysPanel.setPadding(pad, pad / 2, pad, pad / 2);
+        sysPanel.setVisibility(View.GONE);
+        root.addView(sysPanel);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -782,6 +808,22 @@ public class MainActivity extends Activity {
                 String[] titles = (p.length > 3 && p[3].length() > 0)
                         ? p[3].split("\\s+") : new String[0];
                 setTasks(n, focus, titles);
+            } else if (line.startsWith("svc ")) {
+                svcCount = Integer.parseInt(line.substring(4).trim());
+                svcBuf = new StringBuilder();
+                svcBuf.append("容器服务 ").append(svcCount).append(" 个（实时来自 sx sm）\n");
+            } else if (line.startsWith("svcitem ")) {
+                String[] p = line.trim().split("\\s+");
+                if (svcBuf != null && p.length >= 3)
+                    svcBuf.append("  ").append(p[1]).append(" · pid ").append(p[2]).append("\n");
+            } else if (line.startsWith("svcend")) {
+                final String text = (svcBuf != null) ? svcBuf.toString() : "容器服务 0 个\n";
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (sysPanel != null) sysPanel.setText(text);
+                    }
+                });
+                say("系统: " + svcCount + " 个服务");
             } else if (line.startsWith("btxn ")) {
                 onBinderTxn(line.substring(5).trim());
             } else {
