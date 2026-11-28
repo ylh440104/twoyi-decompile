@@ -51,7 +51,7 @@
 #include <unistd.h>
 
 #define PAGE 4096UL
-#define STACK_SIZE (1024UL * 1024UL)
+#define STACK_SIZE (8UL * 1024UL * 1024UL)
 #define FAIL 125
 
 /* The loader runs a guest of its *own* architecture: it has to, because it

@@ -14,6 +14,7 @@
  *   gcc -O2 -fPIC -shared -nostdlib -o libvendorsupport.so libvendorsupport_stub.c
  *   nm -D --defined-only libvendorsupport.so | grep ' T '
  */
+#include <fcntl.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
@@ -428,13 +429,52 @@ void si_gcov_flush(void)
 }
 
 /* ------------------------------------------------------- crash reporter --- */
-/* When init dies we need to know *where*. Its own log is unavailable (the
- * logger opens /dev/kmsg, which this sandbox cannot open), so the shim installs
- * handlers that print the faulting pc/lr/sp to stderr. pc/lr minus init's load
- * base (printed by mini_loader) names the exact instruction -- that is how the
- * failing CHECK gets identified. */
+/* init's own log goes to /dev/kmsg, which this sandbox cannot open, so when it
+ * dies we need the faulting address. Signal handling here must use the *kernel*
+ * ABI: this library is compiled against musl headers but runs inside a bionic
+ * process, and musl's `struct sigaction` layout differs from bionic's -- passing
+ * it to bionic's sigaction() installed nothing, which is why the first crash
+ * reporter never printed a line. A raw rt_sigaction syscall has no ambiguity. */
 #if defined(__aarch64__)
-#include <ucontext.h>
+struct k_sigcontext {
+    unsigned long fault_address;
+    unsigned long regs[31];
+    unsigned long sp;
+    unsigned long pc;
+    unsigned long pstate;
+};
+
+struct k_ucontext {
+    unsigned long uc_flags;
+    void *uc_link;
+    unsigned long uc_stack[3];
+    unsigned long uc_sigmask;
+    unsigned char pad[120];          /* 1024/8 - sizeof(kernel sigset_t) */
+    struct k_sigcontext uc_mcontext;
+};
+
+struct k_sigaction {
+    void *handler;
+    unsigned long flags;
+    void *restorer;
+    unsigned long mask;
+};
+
+static long si_rt_sigaction(int sig, const struct k_sigaction *act)
+{
+    register long x8 __asm__("x8");
+    register long x0 __asm__("x0");
+    register long x1 __asm__("x1");
+    register long x2 __asm__("x2");
+    register long x3 __asm__("x3");
+    x8 = 134;                                        /* __NR_rt_sigaction */
+    x0 = sig;
+    x1 = (long)act;
+    x2 = 0;
+    x3 = 8;                                          /* sizeof(sigset_t) */
+    __asm__ volatile("svc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3), "r"(x8) : "memory");
+    return x0;
+}
 
 static int si_app_hex(unsigned long v, char *out)
 {
@@ -472,28 +512,101 @@ static void si_report(int sig, void *pc, void *lr, void *sp)
     o += si_app_hex((unsigned long)sp, b + o);
     b[o++] = '\n';
     write(2, b, (unsigned long)o);
+    /* init redirects stdio to /dev/null in its second stage, so stderr is gone
+     * by the time anything crashes; the file is what actually survives. */
+    int fd = open("/tmp/si-crash.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd >= 0) {
+        write(fd, b, (unsigned long)o);
+        close(fd);
+    }
 }
 
-static void si_handler(int sig, siginfo_t *si, void *uc)
+static void si_dump_maps(void)
 {
-    (void)si;
-    ucontext_t *u = (ucontext_t *)uc;
+    int in = open("/proc/self/maps", O_RDONLY);
+    if (in < 0) return;
+    int out = open("/tmp/si-maps.log", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (out < 0) {
+        close(in);
+        return;
+    }
+    char buf[4096];
+    long n;
+    while ((n = read(in, buf, sizeof buf)) > 0) {
+        long off = 0;
+        while (off < n) {
+            long w = write(out, buf + off, (unsigned long)(n - off));
+            if (w <= 0) break;
+            off += w;
+        }
+    }
+    close(out);
+    close(in);
+}
+
+static void si_handler(int sig, void *info, void *uctx)
+{
+    (void)info;
+    struct k_ucontext *u = (struct k_ucontext *)uctx;
     si_report(sig, (void *)u->uc_mcontext.pc, (void *)u->uc_mcontext.regs[30],
               (void *)u->uc_mcontext.sp);
+    {
+        char b[160];
+        int o = 0;
+        const char *p = "si-crash: fault=";
+        while (*p) b[o++] = *p++;
+        o += si_app_hex(u->uc_mcontext.fault_address, b + o);
+        p = " x0=";
+        while (*p) b[o++] = *p++;
+        o += si_app_hex(u->uc_mcontext.regs[0], b + o);
+        p = " x1=";
+        while (*p) b[o++] = *p++;
+        o += si_app_hex(u->uc_mcontext.regs[1], b + o);
+        b[o++] = '\n';
+        int fd = open("/tmp/si-crash.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if (fd >= 0) {
+            write(fd, b, (unsigned long)o);
+            close(fd);
+        }
+    }
+    si_dump_maps();
     _exit(97);
 }
 
 __attribute__((constructor)) static void si_ctor(void)
 {
-    struct sigaction sa;
-    memset(&sa, 0, sizeof(sa));
-    sa.sa_sigaction = si_handler;
-    sa.sa_flags = SA_SIGINFO | SA_RESETHAND;
-    sigaction(SIGABRT, &sa, NULL);
-    sigaction(SIGSEGV, &sa, NULL);
-    sigaction(SIGBUS, &sa, NULL);
-    sigaction(SIGILL, &sa, NULL);
-    write(2, "si-shim: ready\n", 15);
+    struct k_sigaction sa;
+    sa.handler = (void *)si_handler;
+    sa.flags = 4 /* SA_SIGINFO */ | 0x80000000 /* SA_RESETHAND */;
+    sa.restorer = 0;
+    sa.mask = 0;
+    long r1 = si_rt_sigaction(11, &sa);   /* SIGSEGV */
+    long r2 = si_rt_sigaction(7, &sa);    /* SIGBUS  */
+    long r3 = si_rt_sigaction(4, &sa);    /* SIGILL  */
+    long r4 = si_rt_sigaction(6, &sa);    /* SIGABRT */
+    {
+        char b[128];
+        int o = 0;
+        const char *p = "si-shim: armed segv=";
+        while (*p) b[o++] = *p++;
+        o += si_app_hex((unsigned long)r1, b + o);
+        p = " bus=";
+        while (*p) b[o++] = *p++;
+        o += si_app_hex((unsigned long)r2, b + o);
+        p = " ill=";
+        while (*p) b[o++] = *p++;
+        o += si_app_hex((unsigned long)r3, b + o);
+        p = " abrt=";
+        while (*p) b[o++] = *p++;
+        o += si_app_hex((unsigned long)r4, b + o);
+        b[o++] = '\n';
+        int fd = open("/tmp/si-crash.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if (fd >= 0) {
+            write(fd, b, (unsigned long)o);
+            close(fd);
+        }
+    }
+    write(2, "si-shim: crash handlers armed\n", 30);
 }
 
 /* init's LOG(FATAL)/CHECK reaches abort() through libbase's PLT, so when this

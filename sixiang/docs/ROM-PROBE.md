@@ -91,6 +91,35 @@ rc=139 (SIGSEGV)
 真机 `/system/bin/init` 也不会有别的结果：它是 `0600 root:root`，app uid 连读都读不到
 （`init-probe.sh` 里那条 `Permission denied` 就是用 system shell 身份实测的）。
 
+## 4. 崩溃定位（本轮新增的探针与结论）
+
+`init` 第二阶段现在死在一处 SIGSEGV。定位它需要两样东西，都已固化进
+`rom/libvendorsupport_stub.c`：
+
+1. **信号处理器必须走内核 ABI**。这个库用 musl 头编译、却跑在 bionic 进程里，
+   musl 的 `struct sigaction` 与 bionic 的布局不同——把 musl 的结构体传给 bionic 的
+   `sigaction()` 会安静地什么都不装（这就是前面几轮“处理器装了但从不打印”的原因）。
+   改成直接发 `rt_sigaction`（`svc #0`，`struct k_sigaction` = handler/flags/restorer/mask，
+   `sigsetsize=8`）后处理器真的进了（`rc=97` 就是它 `_exit` 的）。
+   装成功与否会写进 `/tmp/si-crash.log`：`si-shim: armed segv=0 bus=0 ill=0 abrt=0`。
+2. **`init` 会把 stdio 接到 `/dev/null`**（`SetStdioToDevNull`），所以崩溃报告不能只写
+   stderr，必须落文件：`/tmp/si-crash.log` 与 `/tmp/si-maps.log`（后者是整套 `/proc/self/maps`）。
+
+实测（`init second_stage`，staged root `/tmp/ir`）：
+
+```
+si-crash: sig=b pc=0x78a95cffd0 lr=0x78a95d01e0 sp=0x78a98f03d8
+pc in 78a95bd000-78a95dd000 rw-p 00:00 0   (the 8 MB stack we hand init)
+```
+
+顺带确认了一个真缺陷：我们把 guest 的栈做成 **1 MB**，而 `init` 第二阶段不够用
+（崩溃点贴着栈顶 0x1030），`loader/mini_loader.c` 已改成 8 MB。
+
+仍未闭合的一点：在这条路径上 `ucontext` 的 `fault_address` 读出来不是合法地址，
+而在同一条系统调用的独立自测里是正常的（`sig=11 fault=0 pc=0x…`），
+说明 bionic 进程里那次投递与自测不同；下一步要么换 `SA_ONSTACK` + 自建 sigaltstack，
+要么用 `prctl`/`ptrace` 侧路取 PC。**这条没有结论，不要当成已解决。**
+
 ## 5. 所以容器的启动栈是
 
 ```
