@@ -1200,7 +1200,8 @@ public class MainActivity extends Activity {
     private static void writeInitRc(File f) throws Exception {
         String rc = "setprop ro.sixiang.version 2\n"
                 + "setprop ro.sixiang.density " + "100" + "\n"
-                + "service wms sx wms\n";
+                + "service wms sx wms\n"
+                + "service sh sx sh\n";
         OutputStream o = new FileOutputStream(f);
         try {
             o.write(rc.getBytes("UTF-8"));

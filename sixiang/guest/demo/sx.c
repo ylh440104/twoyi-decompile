@@ -1747,12 +1747,30 @@ static int cmd_app(int kind)
     }
 }
 
+/* ------------------------------------------------------------------- sh --
+ * A second service in the guest's table: it stays up, prints a line, and is
+ * restarted by init when it dies. Enough to show the boot is a service table
+ * and not one hard-coded process.
+ */
+static int cmd_sh(void)
+{
+    const char *root = env_str("SIXIANG_ROOT", ".");
+    logf_("sh", "ready (root=%s pid=%d)", root, (int)getpid());
+    for (int i = 0;; i++) {
+        struct timespec ts = {0, 5000000000L};
+        nanosleep(&ts, NULL);
+        if ((i % 6) == 0) logf_("sh", "alive %ds", (i + 1) * 5);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *mode = (argc > 1 && argv[1][0]) ? argv[1] : "wms";
     if (strcmp(mode, "init") == 0) return cmd_init();
     if (strcmp(mode, "wms") == 0) return cmd_wms();
     if (strcmp(mode, "app") == 0) return cmd_app(argc > 2 ? atoi(argv[2]) : 0);
+    if (strcmp(mode, "sh") == 0) return cmd_sh();
     fprintf(stderr, "sx: unknown mode '%s' (want init|wms|app)\n", mode);
     return 2;
 }
