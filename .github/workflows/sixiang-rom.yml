@@ -1,0 +1,43 @@
+name: SiXiang ROM stage
+
+# Turns "we need a guest ROM" into a concrete file bundle.
+#
+# Manual only: the image has to be pinned by URL + sha256, and that choice
+# belongs to whoever runs this (twoyi's patched ROM, or a stock AOSP GSI).
+# Nothing here boots anything; it stages the files that R7 would run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Direct URL of the ROM zip (twoyi release asset or AOSP GSI)'
+        required: true
+      sha256:
+        description: 'Expected sha256 of the zip'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch and stage
+        run: |
+          set -uo pipefail
+          bash sixiang/rom/fetch.sh "${{ inputs.url }}" "${{ inputs.sha256 }}" sixiang/rom/out 2>&1 | tee sixiang/rom/fetch.log
+          tail -60 sixiang/rom/fetch.log
+
+      - name: Upload the staged bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sixiang-rom-stage
+          path: |
+            sixiang/rom/out
+            sixiang/rom/fetch.log
+          if-no-files-found: warn
