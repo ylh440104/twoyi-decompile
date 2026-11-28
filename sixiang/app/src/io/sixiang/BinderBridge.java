@@ -49,6 +49,9 @@ final class BinderBridge {
     /** 0 when the raw connection (open + version + mmap) is usable. */
     static native int selfCheck();
 
+    /** libbinder's own parcel for this service, as hex -- the reference we compare against. */
+    static native String prepareDump(String name);
+
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 
     static String hex(byte[] b, int n) {

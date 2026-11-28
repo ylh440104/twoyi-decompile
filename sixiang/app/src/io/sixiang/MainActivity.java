@@ -548,6 +548,13 @@ public class MainActivity extends Activity {
             if (BinderBridge.load()) {
                 int sc = BinderBridge.selfCheck();
                 say("binder raw: " + (sc == 0 ? "已打开并 mmap" : "失败 step=" + sc));
+                /* The AIDL envelope reference: what libbinder writes for a real
+                 * service, to compare with the parcel the guest hands over. */
+                try {
+                    say("binder prepare: " + BinderBridge.prepareDump("activity"));
+                } catch (Throwable t) {
+                    say("binder prepare: " + t);
+                }
             }
             File bin = new File(guestDir, "sx");
             copyAsset("sx", bin);

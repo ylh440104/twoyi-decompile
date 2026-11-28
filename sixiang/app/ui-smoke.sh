@@ -268,6 +268,7 @@ if grep -q 'UNKNOWN_TRANSACTION' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: the raw binder transport showed no reply from a real node"
 fi
+grep -o 'binder prepare:.*' "$OUT/logcat.txt" 2>/dev/null | tail -1 | tee -a "$LOG"
 if grep -q 'BAD_TYPE' "$OUT/logcat.txt" 2>/dev/null; then
     log "NOTE: real IServiceManager methods still answer BAD_TYPE -- the AIDL envelope is the open item"
 fi

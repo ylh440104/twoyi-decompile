@@ -49,3 +49,66 @@ Java_io_sixiang_BinderBridge_probe(JNIEnv *env, jclass cls)
     (void)cls;
     return 1;
 }
+/*
+ * Ground truth for the AIDL envelope: let libbinder build the parcel for a real
+ * service, then print its first bytes. Our hand-built parcel for servicemanager
+ * gets BAD_TYPE from enforceInterface, and guessing what differs has not worked
+ * (docs section 9), so the reference has to come from libbinder itself.
+ *
+ * AParcel_marshal / AParcel_getDataSize are looked up at runtime: if this NDK's
+ * libbinder_ndk does not export them, the probe degrades to "size only" instead
+ * of failing the link and taking the whole relay with it.
+ */
+#include <dlfcn.h>
+#include <stdint.h>
+
+typedef binder_status_t (*aparcel_marshal_fn)(const AParcel *, uint8_t *, size_t);
+typedef size_t (*aparcel_size_fn)(const AParcel *);
+
+extern binder_status_t AIBinder_prepareTransaction(AIBinder *, AParcel **);
+extern void AParcel_delete(AParcel *);
+
+JNIEXPORT jstring JNICALL
+Java_io_sixiang_BinderBridge_prepareDump(JNIEnv *env, jclass cls, jstring jname)
+{
+    (void)cls;
+    char out[800];
+    int n = 0;
+    out[0] = 0;
+    const char *name = jname ? (*env)->GetStringUTFChars(env, jname, NULL) : NULL;
+    if (name == NULL) return NULL;
+
+    AIBinder *binder = AServiceManager_getService(name);
+    if (binder == NULL) {
+        snprintf(out, sizeof out, "no service");
+        (*env)->ReleaseStringUTFChars(env, jname, name);
+        return (*env)->NewStringUTF(env, out);
+    }
+
+    AParcel *in = NULL;
+    binder_status_t st = AIBinder_prepareTransaction(binder, &in);
+    n += snprintf(out + n, sizeof out - (size_t)n, "st=%d", (int)st);
+    if (st == STATUS_OK && in != NULL) {
+        aparcel_size_fn size_fn =
+                (aparcel_size_fn)dlsym(RTLD_DEFAULT, "AParcel_getDataSize");
+        aparcel_marshal_fn marshal_fn =
+                (aparcel_marshal_fn)dlsym(RTLD_DEFAULT, "AParcel_marshal");
+        size_t sz = size_fn ? size_fn(in) : 0;
+        n += snprintf(out + n, sizeof out - (size_t)n, " size=%zu", sz);
+        if (marshal_fn) {
+            uint8_t buf[72];
+            size_t lim = sz < sizeof buf ? sz : sizeof buf;
+            binder_status_t m = marshal_fn(in, buf, lim);
+            n += snprintf(out + n, sizeof out - (size_t)n, " m=%d", (int)m);
+            for (size_t i = 0; i < lim && n < (int)sizeof out - 4; i++)
+                n += snprintf(out + n, sizeof out - (size_t)n, " %02x", buf[i]);
+        } else {
+            n += snprintf(out + n, sizeof out - (size_t)n, " (no marshal symbol)");
+        }
+        AParcel_delete(in);
+    }
+    AIBinder_decStrong(binder);
+    (*env)->ReleaseStringUTFChars(env, jname, name);
+    return (*env)->NewStringUTF(env, out);
+}
+
