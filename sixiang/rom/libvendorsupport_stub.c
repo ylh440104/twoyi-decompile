@@ -22,6 +22,16 @@
 
 #define EXPORT(name) __asm__(name)
 
+/* Ring of the last shim calls. When init dies, dumping this names the stub that
+ * ran right before the fault -- cheaper than guessing which of them is wrong. */
+static const char *si_last[8];
+static volatile int si_last_i;
+
+static void si_t(const char *n)
+{
+    si_last[si_last_i++ & 7] = n;
+}
+
 /* Build a long-mode libc++ string in *sret. Declared here because several
  * shims above its definition need it; the definition documents the layout. */
 static void si_make_string(void *sret, const char *src, unsigned long len);
@@ -90,6 +100,7 @@ void si_fmt_vformat(void *sret, const char *fmt, unsigned long len, ...)
     unsigned long *size = (unsigned long *)((char *)sret + 8);
     unsigned long *cap = (unsigned long *)((char *)sret + 16);
     char *buf = (char *)malloc(len + 2);
+    si_t(buf == NULL ? "mk_null" : "mk_ok");
     if (buf == NULL) {
         *data = NULL;
         *size = 0;
@@ -326,6 +337,7 @@ int si_dm_get_name_uuid(unsigned long dev, void *name, void *uuid)
 
 static void si_make_string(void *sret, const char *src, unsigned long len)
 {
+    si_t("make_string");
     char **data = (char **)sret;
     unsigned long *size = (unsigned long *)((char *)sret + 8);
     unsigned long *cap = (unsigned long *)((char *)sret + 16);
@@ -389,6 +401,7 @@ int si_write_at(const int fd, const void *buf, unsigned long len, long long off)
     EXPORT("_ZN7android4base18WriteFullyAtOffsetENS0_11borrowed_fdEPKvml");
 int si_write_at(const int fd, const void *buf, unsigned long len, long long off)
 {
+    si_t("write_at");
     const char *p = (const char *)buf;
     unsigned long done = 0;
     while (done < len) {
@@ -603,6 +616,24 @@ static void si_handler(int sig, void *info, void *uctx)
         }
     }
     si_dump_maps();
+    {
+        char b[200];
+        int o = 0;
+        const char *p = "si-last:";
+        while (*p) b[o++] = *p++;
+        for (int i = 0; i < 8; i++) {
+            const char *n = si_last[(si_last_i + i) & 7];
+            if (n == NULL) continue;
+            b[o++] = ' ';
+            while (*n != 0 && o < 190) b[o++] = *n++;
+        }
+        b[o++] = '\n';
+        int fd = open("/tmp/si-crash.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if (fd >= 0) {
+            write(fd, b, (unsigned long)o);
+            close(fd);
+        }
+    }
     _exit(97);
 }
 
