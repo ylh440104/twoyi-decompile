@@ -68,6 +68,36 @@ typedef size_t (*aparcel_size_fn)(const AParcel *);
 extern binder_status_t AIBinder_prepareTransaction(AIBinder *, AParcel **);
 extern void AParcel_delete(AParcel *);
 
+static void *si_on_create(void *args)
+{
+    (void)args;
+    return NULL;
+}
+
+static void si_on_destroy(void *userData)
+{
+    (void)userData;
+}
+
+static binder_status_t si_on_transact(AIBinder *binder, transaction_code_t code,
+                                      const AParcel *in, AParcel *out)
+{
+    (void)binder;
+    (void)code;
+    (void)in;
+    (void)out;
+    return STATUS_OK;
+}
+
+/* A local binder carrying the descriptor we want to inspect. */
+static AIBinder *make_local_binder(const char *descriptor)
+{
+    AIBinder_Class *clazz = AIBinder_Class_define(
+            descriptor, si_on_create, si_on_destroy, si_on_transact);
+    if (clazz == NULL) return NULL;
+    return AIBinder_new(clazz, NULL);
+}
+
 JNIEXPORT jstring JNICALL
 Java_io_sixiang_BinderBridge_prepareDump(JNIEnv *env, jclass cls, jstring jname)
 {
@@ -78,7 +108,11 @@ Java_io_sixiang_BinderBridge_prepareDump(JNIEnv *env, jclass cls, jstring jname)
     const char *name = jname ? (*env)->GetStringUTFChars(env, jname, NULL) : NULL;
     if (name == NULL) return NULL;
 
-    AIBinder *binder = AServiceManager_getService(name);
+    /* A BpBinder has no interface descriptor, so prepareTransaction on a real
+     * service fails with -38 (UNEXPECTED_NULL). A locally defined binder with
+     * the same descriptor gives the header layout we actually want. */
+    AIBinder *local = make_local_binder(name);
+    AIBinder *binder = local ? local : AServiceManager_getService(name);
     if (binder == NULL) {
         snprintf(out, sizeof out, "no service");
         (*env)->ReleaseStringUTFChars(env, jname, name);
