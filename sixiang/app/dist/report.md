@@ -1,54 +1,54 @@
 # SiXiang.apk
 
-commit: `91ae019cd1a8eaaf752ea1afab5e3e08f975313d`
+commit: `90d1ecf7e8077b3d39775664fb7729c05b8f9f23`
 
-run: https://github.com/ylh440104/twoyi-decompile/actions/runs/46185129883
+run: https://github.com/ylh440104/twoyi-decompile/actions/runs/46186270110
 
 ## dist
 ```
-total 4296
--rw-r--r-- 1 runner runner 4133659 Nov 28 20:12 SiXiang.apk
--rw-r--r-- 1 runner runner    4040 Nov 28 20:12 build.log
--rw-r--r-- 1 runner runner    1648 Nov 28 20:12 inspect.txt
--rw-r--r-- 1 runner runner     155 Nov 28 20:12 report.md
--rw-r--r-- 1 runner runner   10036 Nov 28 20:12 ui-log.txt
--rw-r--r-- 1 runner runner  232870 Nov 28 20:12 ui.png
--rw-r--r-- 1 runner runner    1008 Nov 28 20:12 ui.txt
+total 4300
+-rw-r--r-- 1 runner runner 4133659 Nov 28 20:25 SiXiang.apk
+-rw-r--r-- 1 runner runner    4105 Nov 28 20:25 build.log
+-rw-r--r-- 1 runner runner    1648 Nov 28 20:25 inspect.txt
+-rw-r--r-- 1 runner runner     155 Nov 28 20:25 report.md
+-rw-r--r-- 1 runner runner   10036 Nov 28 20:25 ui-log.txt
+-rw-r--r-- 1 runner runner  232870 Nov 28 20:25 ui.png
+-rw-r--r-- 1 runner runner    1008 Nov 28 20:25 ui.txt
 ```
 ## sha256
 ```
-dfff3bc212daaea87cf1a8ba8032a192c98f8f25b0f776dae6c899b80e43e44f  sixiang/app/dist/SiXiang.apk
+7fb20a57acef568f7afe43cb4ea3b31015006dffe4fd893b7e38f9e61422e4ab  sixiang/app/dist/SiXiang.apk
 ```
 ## build.log tail
 ```
-  /tmp/tmp.ywT33mhSyE/classes/io/sixiang/MainActivity$18.class
-  /tmp/tmp.ywT33mhSyE/classes/io/sixiang/MainActivity$11.class
-  /tmp/tmp.ywT33mhSyE/classes/io/sixiang/MainActivity$7$1.class
-  /tmp/tmp.ywT33mhSyE/classes/io/sixiang/MainActivity$FrameView$1.class
-  /tmp/tmp.ywT33mhSyE/classes/io/sixiang/MainActivity$FrameView.class
-  /tmp/tmp.ywT33mhSyE/classes/io/sixiang/MainActivity$10.class
-  /tmp/tmp.ywT33mhSyE/classes/io/sixiang/MainActivity$15.class
-  /tmp/tmp.ywT33mhSyE/classes/io/sixiang/MainActivity$4.class
-  /tmp/tmp.ywT33mhSyE/classes/io/sixiang/MainActivity$14.class
-  /tmp/tmp.ywT33mhSyE/classes/io/sixiang/MainActivity$20.class
-  /tmp/tmp.ywT33mhSyE/classes/io/sixiang/MainActivity$9.class
+  /tmp/tmp.nFP1Nl9CWb/classes/io/sixiang/MainActivity$18.class
+  /tmp/tmp.nFP1Nl9CWb/classes/io/sixiang/MainActivity$11.class
+  /tmp/tmp.nFP1Nl9CWb/classes/io/sixiang/MainActivity$7$1.class
+  /tmp/tmp.nFP1Nl9CWb/classes/io/sixiang/MainActivity$FrameView$1.class
+  /tmp/tmp.nFP1Nl9CWb/classes/io/sixiang/MainActivity$FrameView.class
+  /tmp/tmp.nFP1Nl9CWb/classes/io/sixiang/MainActivity$10.class
+  /tmp/tmp.nFP1Nl9CWb/classes/io/sixiang/MainActivity$15.class
+  /tmp/tmp.nFP1Nl9CWb/classes/io/sixiang/MainActivity$4.class
+  /tmp/tmp.nFP1Nl9CWb/classes/io/sixiang/MainActivity$14.class
+  /tmp/tmp.nFP1Nl9CWb/classes/io/sixiang/MainActivity$20.class
+  /tmp/tmp.nFP1Nl9CWb/classes/io/sixiang/MainActivity$9.class
 
 == d8 (dex) ==
--rw-r--r-- 1 runner runner 39276 Nov 28 20:12 /tmp/tmp.ywT33mhSyE/classes.dex
+-rw-r--r-- 1 runner runner 41044 Nov 28 20:25 /tmp/tmp.nFP1Nl9CWb/classes.dex
 
 == aapt2 ==
 values_strings.arsc.flat
--rw-r--r-- 1 runner runner 1555 Nov 28 20:12 /tmp/tmp.ywT33mhSyE/base.apk
+-rw-r--r-- 1 runner runner 1555 Nov 28 20:25 /tmp/tmp.nFP1Nl9CWb/base.apk
 
 == stage payload ==
-/tmp/tmp.ywT33mhSyE/stage/assets:
+/tmp/tmp.nFP1Nl9CWb/stage/assets:
 total 3636
--rw-r--r-- 1 runner runner 3671043 Nov 28 20:12 guest.zip
--rwxr-xr-x 1 runner runner   46792 Nov 28 20:12 sx
+-rw-r--r-- 1 runner runner 3671043 Nov 28 20:25 guest.zip
+-rwxr-xr-x 1 runner runner   48408 Nov 28 20:25 sx
 
-/tmp/tmp.ywT33mhSyE/stage/lib/arm64-v8a:
+/tmp/tmp.nFP1Nl9CWb/stage/lib/arm64-v8a:
 total 872
--rwxr-xr-x 1 runner runner 892584 Nov 28 20:12 libmini_loader.so
+-rwxr-xr-x 1 runner runner 892584 Nov 28 20:25 libmini_loader.so
   ndk sysroot: /usr/local/lib/android/sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include
   binder headers: binder_ibinder.h binder_ibinder_jni.h binder_parcel.h binder_parcel_jni.h binder_status.h 
   jni: lib/arm64-v8a/libsixiang_binder.so (12688 B)
@@ -56,16 +56,16 @@ total 872
 == assemble ==
      1988  1980-01-01 00:00   AndroidManifest.xml
       560  1980-01-01 00:00   resources.arsc
-    39276  2026-11-28 20:12   classes.dex
-        0  2026-11-28 20:12   lib/
-        0  2026-11-28 20:12   lib/arm64-v8a/
-   892584  2026-11-28 20:12   lib/arm64-v8a/libmini_loader.so
-    12688  2026-11-28 20:12   lib/arm64-v8a/libsixiang_binder.so
-        0  2026-11-28 20:12   assets/
-  3671043  2026-11-28 20:12   assets/guest.zip
-    46792  2026-11-28 20:12   assets/sx
+    41044  2026-11-28 20:25   classes.dex
+        0  2026-11-28 20:25   lib/
+        0  2026-11-28 20:25   lib/arm64-v8a/
+   892584  2026-11-28 20:25   lib/arm64-v8a/libmini_loader.so
+    12688  2026-11-28 20:25   lib/arm64-v8a/libsixiang_binder.so
+        0  2026-11-28 20:25   assets/
+  3671043  2026-11-28 20:25   assets/guest.zip
+    48408  2026-11-28 20:25   assets/sx
 ---------                     -------
-  4664931                     10 files
+  4668315                     10 files
   ok: lib/arm64-v8a/libmini_loader.so
   ok: assets/guest.zip
   ok: assets/sx
@@ -77,8 +77,8 @@ Signer #1 certificate SHA-256 digest: 26125d4761c9bc9e1143d90bcf1fd51b398a9cecff
 Signer #1 certificate SHA-1 digest: 6d465928339b2db0c2b403794bca95506a721c77
 Signer #1 certificate MD5 digest: ef6fc5e26ec56205a07f38564189ae7a
 signer sha256: 26125d4761c9bc9e1143d90bcf1fd51b398a9cecff82b0d8d30fd3ddc6bdf792
--rw-r--r-- 1 runner runner 4.0M Nov 28 20:12 sixiang/app/dist/SiXiang.apk
+-rw-r--r-- 1 runner runner 4.0M Nov 28 20:25 sixiang/app/dist/SiXiang.apk
 
-sha256: dfff3bc212daaea87cf1a8ba8032a192c98f8f25b0f776dae6c899b80e43e44f
+sha256: 7fb20a57acef568f7afe43cb4ea3b31015006dffe4fd893b7e38f9e61422e4ab
 DONE
 ```
