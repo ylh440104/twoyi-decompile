@@ -13,8 +13,14 @@
  */
 #include <jni.h>
 #include <android/binder_ibinder.h>
-#include <android/binder_manager.h>
 #include <stdio.h>
+
+/*
+ * The NDK r30 sysroot here ships binder_ibinder.h but not binder_manager.h, so
+ * declare the two stable entry points we need instead of including it. They are
+ * exported by libbinder_ndk.so on device (API 29+), which is what we link.
+ */
+extern AIBinder *AServiceManager_getService(const char *instance);
 
 /* Returns 1 if the service exists and could be resolved from this process. */
 JNIEXPORT jboolean JNICALL

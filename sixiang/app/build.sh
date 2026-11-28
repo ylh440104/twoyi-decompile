@@ -115,8 +115,8 @@ if [ -n "${SIXIANG_NDK_BIN:-}" ] && [ -f sixiang/jni/binder_bridge.c ]; then
             *)         cc="$SIXIANG_NDK_BIN/x86_64-linux-android29-clang" ;;
         esac
         [ -x "$cc" ] || { echo "  (no $cc, skipping JNI for $abi)"; continue; }
-        if [ ! -f "$SYSINC/android/binder_manager.h" ]; then
-            echo "  (no android/binder_manager.h in this NDK: binder relay not built)"
+        if [ ! -f "$SYSINC/android/binder_ibinder.h" ]; then
+            echo "  (no android/binder_ibinder.h in this NDK: binder relay not built)"
             break
         fi
         if ! "$cc" -O2 -fPIC -shared -Wall \
