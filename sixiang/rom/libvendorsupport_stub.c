@@ -49,6 +49,24 @@ static void si_t(const char *n, void *lr)
     si_last_lr[i] = (unsigned long)lr;
 }
 
+/* Grab the *incoming* argument registers before anything else can clobber them.
+ * The empty asm template keeps x0..x3 live, so the values read here are exactly
+ * what the caller passed. */
+static unsigned long si_args[4];
+
+static void si_capture_args(void)
+{
+    register unsigned long a0 __asm__("x0");
+    register unsigned long a1 __asm__("x1");
+    register unsigned long a2 __asm__("x2");
+    register unsigned long a3 __asm__("x3");
+    __asm__ volatile("" : "=r"(a0), "=r"(a1), "=r"(a2), "=r"(a3));
+    si_args[0] = a0;
+    si_args[1] = a1;
+    si_args[2] = a2;
+    si_args[3] = a3;
+}
+
 /* Build a long-mode libc++ string in *sret. Declared here because several
  * shims above its definition need it; the definition documents the layout. */
 /* AArch64 AAPCS: a function returning a non-trivial object receives the
@@ -403,23 +421,17 @@ static int si_is_trim(char c)
 }
 
 /* android::base::Trim(string_view) -> std::string. Real. */
-void si_trim_sv(const void *view, unsigned long sz)
+void si_trim_sv(const char *p, unsigned long n)
     EXPORT("_ZN7android4base4TrimINSt3__117basic_string_viewIcNS2_11char_traitsIcEEEEEENS2_12basic_stringIcS5_NS2_9allocatorIcEEEEOT_");
-void si_trim_sv(const void *view, unsigned long sz)
+void si_trim_sv(const char *p, unsigned long n)
 {
     void *sret = si_sret();
+    si_capture_args();
     si_t("trim_sv", __builtin_return_address(0));
-    /* Two shapes show up in practice: a reference (x0 -> the view) and the view
-     * passed by value (x0 = data, x1 = size). Dereferencing a by-value call
-     * reads the first 8 bytes of the *string* as a pointer -- with "9" that is
-     * 0x39 and the copy then faults. A data pointer that small cannot be a view
-     * object, so fall back to the by-value reading. */
-    const char *p = *(const char *const *)view;
-    unsigned long n = *(const unsigned long *)((const char *)view + 8);
-    if ((unsigned long)p < 0x10000UL) {
-        p = (const char *)view;
-        n = sz;
-    }
+    /* Measured from the entry registers of the crashing call: x0 = data, x1 = size.
+     * The view is passed by value here, not by reference, so do not dereference
+     * x0 -- doing that read the first 8 bytes of the text as a pointer (0x39 for
+     * a string starting with '9') and the copy then faulted. */
     if (p == NULL) n = 0;
     unsigned long b = 0;
     unsigned long e = n;
@@ -719,6 +731,15 @@ static void si_handler(int sig, void *info, void *uctx)
             o += si_app_hex(si_last_lr[k], b + o);
         }
         b[o++] = '\n';
+        {
+            const char *q = "si-args: ";
+            while (*q) b[o++] = *q++;
+            for (int i = 0; i < 4; i++) {
+                o += si_app_hex(si_args[i], b + o);
+                b[o++] = ' ';
+            }
+            b[o - 1] = '\n';
+        }
         int fd = open("/tmp/si-crash.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (fd >= 0) {
             write(fd, b, (unsigned long)o);
