@@ -142,6 +142,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        android.util.Log.i("SiXiang", "onCreate " + Integer.toHexString(hashCode())
+                + " task=" + getTaskId());
 
         SharedPreferences sp = getSharedPreferences("sixiang", MODE_PRIVATE);
         fbW = sp.getInt("w", 320);
@@ -433,9 +435,17 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        shutdown();
+        android.util.Log.i("SiXiang", "onDestroy " + Integer.toHexString(hashCode())
+                + " changing=" + isChangingConfigurations());
+        if (!isChangingConfigurations()) shutdown();
         closeQuietly(server);
         super.onDestroy();
+    }
+
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        android.util.Log.i("SiXiang", "onNewIntent " + Integer.toHexString(hashCode()));
     }
 
     private final Runnable statusTick = new Runnable() {
@@ -716,12 +726,6 @@ public class MainActivity extends Activity {
                 }
             }).start();
 
-            /* Ask the guest for its service table and properties as soon as the
-             * channel is up, so the system panel is populated without a click
-             * and the smoke test can assert on it. */
-            send("svcs");
-            send("props");
-
             say("guest 程序");
             int a = runToybox(new String[]{"uname", "-a"});
             if (a == 0) {
@@ -828,10 +832,19 @@ public class MainActivity extends Activity {
                 }
             }).start();
 
-            Thread.sleep(3000);
-            sayBoth("frames", String.valueOf(frames));
-            if (frames > 0) say("  PASS 已连接 guest 画面（socket + memfd）");
-            else say("  FAIL 画面没有到达");
+            /* The first frame logs PASS from blit(); this only makes a silent
+             * failure visible after a generous wait. Do not block the boot
+             * thread here: the shell attach starts immediately after this. */
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        Thread.sleep(15000);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    if (frames == 0) say("  FAIL 画面没有到达（15s）");
+                }
+            }).start();
         } catch (Throwable t) {
             say("  !! 画面通道失败 " + t);
         }
@@ -855,6 +868,12 @@ public class MainActivity extends Activity {
                     openSlots();
                     for (int i = 0; i < slotCount; i++) sendFd(i);
                     clearPendingFds();
+
+                    /* The ctl channel is up now, so these requests reach the
+                     * guest. Sending them from boot() raced the connect and
+                     * lost the system panel data. */
+                    send("svcs");
+                    send("props");
 
                     /* R8 probe: an app process is allowed to open /dev/binder
                      * (that is how libbinder works). If we can pass that fd to
@@ -999,7 +1018,10 @@ public class MainActivity extends Activity {
             ((Buffer) ib).position(0);
             ib.get(screen.px);
             frames++;
-            if (frames == 1) say("  ctl: 第一帧（slot " + slot + "）");
+            if (frames == 1) {
+                say("  ctl: 第一帧（slot " + slot + "）");
+                say("  PASS 已连接 guest 画面（socket + memfd）");
+            }
             ui.post(new Runnable() {
                 public void run() {
                     screen.blit();

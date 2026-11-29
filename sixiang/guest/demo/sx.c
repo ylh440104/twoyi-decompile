@@ -569,7 +569,8 @@ static int cmd_init(void)
         }
         fclose(f);
     }
-    {
+    if (nsvc == 0) {
+        /* No init.rc (or an empty one): the built-in minimum is a wms. */
         snprintf(svcs[0].name, sizeof svcs[0].name, "wms");
         snprintf(svcs[0].path, sizeof svcs[0].path, "%s/sx", root);
         snprintf(svcs[0].arg, sizeof svcs[0].arg, "wms");
