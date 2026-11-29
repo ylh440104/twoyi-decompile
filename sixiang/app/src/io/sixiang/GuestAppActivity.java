@@ -21,6 +21,7 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -180,6 +181,15 @@ public class GuestAppActivity extends Activity {
 
         AssetManager am = AssetManager.class.newInstance();
         Method addAssetPath = AssetManager.class.getMethod("addAssetPath", String.class);
+        /* PhoneWindow inflates framework layouts (screen_simple etc.) through
+         * this Resources; without framework-res the guest's first
+         * setContentView fails with Resources.NotFoundException. */
+        try {
+            addAssetPath.invoke(am, "/system/framework/framework-res.apk");
+            step("framework resources");
+        } catch (Throwable t) {
+            Log.w(TAG, "framework-res", t);
+        }
         addAssetPath.invoke(am, apkPath);
         Resources res = new Resources(am, getResources().getDisplayMetrics(),
                 getResources().getConfiguration());
@@ -241,7 +251,10 @@ public class GuestAppActivity extends Activity {
         guestResumed = true;
         try { call(guest, "onPostResume", new Class[0]); } catch (Throwable t) { Log.w(TAG, "onPostResume", t); }
 
-        View decor = guestWindow.getDecorView();
+        View decor = guestWindow.findViewById(android.R.id.content);
+        if (decor == null) decor = guestWindow.getDecorView();
+        ViewParent parent = decor.getParent();
+        if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(decor);
         decor.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
