@@ -428,7 +428,9 @@ public class GuestAppActivity extends Activity {
             this.filesDir = new File(dataDir, "files");
             this.cacheDir = new File(dataDir, "cache");
             this.codeCacheDir = new File(dataDir, "code_cache");
-            this.extDir = new File(base.getExternalFilesDir(null), "guestapps/" + pkg);
+            this.extDir = new File(base.getExternalFilesDir(null) == null
+                    ? base.getFilesDir() : base.getExternalFilesDir(null),
+                    "guestapps/" + pkg);
             filesDir.mkdirs();
             cacheDir.mkdirs();
             codeCacheDir.mkdirs();
