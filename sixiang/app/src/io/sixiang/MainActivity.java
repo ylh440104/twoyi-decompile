@@ -113,6 +113,9 @@ public class MainActivity extends Activity {
     private OutputStream shIn;
     private volatile boolean shUp;
     private volatile boolean shellRun;
+    /* 启动状态机：容器这一段是真实可跑的，就让它真的走 booting → running；
+     * AOSP 系统栈那一段另记（缺 root/SELinux/镜像），两者不混为一谈。 */
+    private volatile String bootState = "未就绪";
 
     /* The "system" panel: the guest's live service table, asked for over the ctl
      * socket (`svcs` -> `svc <n>` / `svcitem <name> <pid>` / `svcend`). */
@@ -679,6 +682,8 @@ public class MainActivity extends Activity {
             });
 
             say("SiXiang container v0.4  " + fbW + "x" + fbH + " @" + fps + "fps dpi" + dpi);
+            bootState = "引导中";
+            say("启动状态：引导中（容器）");
             sayBoth("device", Build.MANUFACTURER + " " + Build.MODEL + " / API " + Build.VERSION.SDK_INT);
 
             guestDir = new File(getFilesDir(), "guest");
@@ -715,6 +720,8 @@ public class MainActivity extends Activity {
                     attachShell();
                 }
             }).start();
+            bootState = "运行中（容器）";
+            say("启动状态：运行中（容器）；AOSP 系统栈：未引导（缺 root/SELinux/镜像）");
 
             /* Ask the guest for its service table and properties as soon as the
              * channel is up, so the system panel is populated without a click
