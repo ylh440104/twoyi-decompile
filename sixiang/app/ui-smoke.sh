@@ -70,6 +70,8 @@ for f in /system/bin/toybox /system/bin/toybox64 /system/bin/mksh /system/bin/sh
     fi
 done
 [ -s "$STAGE/system/bin/toybox" ] || { log "!! no guest program"; exit 1; }
+# Android's toybox has no `sh` applet; sx sh executes this real mksh binary.
+pull_file /system/bin/sh "$STAGE/system/bin/sh" || exit 1
 
 pull_file /system/bin/linker64 "$STAGE/system/bin/linker64" || exit 1
 # The exact library closure bionic needs for toybox, taken from the same

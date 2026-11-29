@@ -815,6 +815,8 @@ public class MainActivity extends Activity {
             pb.environment().put("SIXIANG_SELF", bin.getAbsolutePath());
             pb.environment().put("SIXIANG_TOYBOX",
                     new File(guestDir, "system/bin/toybox").getAbsolutePath());
+            pb.environment().put("SIXIANG_SHELL",
+                    new File(guestDir, "system/bin/sh").getAbsolutePath());
             pb.environment().put("SIXIANG_WM", wmName);
             pb.environment().put("SIXIANG_APPS", apps.getAbsolutePath());
             pb.environment().put("SIXIANG_APPLETS", applets.getAbsolutePath());

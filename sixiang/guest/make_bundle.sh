@@ -50,6 +50,11 @@ sudo cp -a /mnt/gsi/system/bin/toybox "$OUT/system/bin/toybox" 2>/dev/null \
     && echo "  got toybox" || echo "  no toybox"
 
 echo
+echo "== sh (Android's toybox has no sh applet; this is mksh) =="
+sudo cp -aL /mnt/gsi/system/bin/sh "$OUT/system/bin/sh" 2>/dev/null \
+    && echo "  got sh" || echo "  no sh"
+
+echo
 echo "== bionic from the runtime APEX =="
 # On a device /system/bin/linker64 and /system/lib64/libc.so are symlinks into
 # /apex/com.android.runtime. In the image those are apex files, so unpack one.

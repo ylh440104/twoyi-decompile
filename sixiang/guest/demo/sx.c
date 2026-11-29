@@ -2144,6 +2144,7 @@ static int cmd_sh(void)
     const char *root = env_str("SIXIANG_ROOT", ".");
     const char *linker = env_str("SIXIANG_LINKER", "");
     const char *toybox = env_str("SIXIANG_TOYBOX", "");
+    const char *shell = env_str("SIXIANG_SHELL", "");
     const char *wm = env_str("SIXIANG_WM", "sixiang-wm");
     char name[96];
     snprintf(name, sizeof name, "%s-sh", wm);
@@ -2183,10 +2184,16 @@ static int cmd_sh(void)
         char *argv[6];
         int n = 0;
         /* toybox is a real bionic binary; the real linker64 loads it, exactly
-         * like the window apps. No execve of app data, no root. */
+         * like the window apps. No execve of app data, no root. Android's
+         * toybox has no `sh` applet, so SIXIANG_SHELL normally points at the
+         * guest's /system/bin/sh (mksh). */
         if (*linker) argv[n++] = (char *)linker;
-        argv[n++] = (char *)toybox;
-        argv[n++] = (char *)"sh";
+        if (*shell) {
+            argv[n++] = (char *)shell;
+        } else {
+            argv[n++] = (char *)toybox;
+            argv[n++] = (char *)"sh";
+        }
         argv[n] = NULL;
         execv(argv[0], argv);
         fprintf(stderr, "sh: exec %s: %s\n", argv[0], strerror(errno));
