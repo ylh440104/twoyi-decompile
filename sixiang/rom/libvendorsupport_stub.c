@@ -475,6 +475,17 @@ void si_trim_str(const void *str)
     const char *p = *(const char *const *)str;
     unsigned long n = *(const unsigned long *)((const char *)str + 8);
     if (p == NULL) n = 0;
+    /* libc++ stores short strings inline: the object's first bytes are the text,
+     * so reading a pointer at +0 and a size at +8 gives nonsense (with "9..." the
+     * "pointer" is 0x39 and the "size" is huge, which then faults). A long-mode
+     * string always holds an 8-aligned pointer and a plausible size, so use that
+     * to tell them apart and decode the short form (size<<1 stored at byte 0). */
+    if ((((unsigned long)p) & 7UL) != 0 || n > 0x1000UL || ((unsigned long)p) < 0x1000UL) {
+        unsigned char sz = *(const unsigned char *)str;
+        n = (unsigned long)(sz >> 1);
+        p = (const char *)str + 1;
+        if (n > 22) n = 22;
+    }
     unsigned long b = 0;
     unsigned long e = n;
     while (b < e && si_is_trim(p[b])) b++;
