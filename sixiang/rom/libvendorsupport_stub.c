@@ -41,6 +41,8 @@ static void *si_sret(void);
 static unsigned long si_last_sret[8];
 static unsigned long si_last_lr[8];
 
+static int si_app_hex(unsigned long v, char *out);
+
 static void si_t(const char *n, void *lr)
 {
     int i = si_last_i++ & 7;
@@ -468,6 +470,25 @@ void si_trim_str(const void *str)
 {
     si_capture_args();
     si_t("trim_str", __builtin_return_address(0));
+    /* Dump the first 24 object bytes of the first few calls, so the libc++ short
+     * vs long layout is read off real data instead of guessed. */
+    static int dumped;
+    if (dumped < 24) {
+        dumped++;
+        char b[120];
+        int o = 0;
+        const unsigned char *q = (const unsigned char *)str;
+        for (int i = 0; i < 24; i++) {
+            o += si_app_hex(q[i], b + o);
+            b[o++] = ' ';
+        }
+        b[o++] = '\n';
+        int fd = open("/tmp/si-strings.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if (fd >= 0) {
+            write(fd, b, (unsigned long)o);
+            close(fd);
+        }
+    }
     /* x8 is caller-saved: calling si_sret() could already have clobbered it.
      * Read it inline as the very first statement instead. */
     void *sret;
