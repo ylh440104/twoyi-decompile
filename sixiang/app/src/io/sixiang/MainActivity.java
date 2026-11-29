@@ -286,6 +286,11 @@ public class MainActivity extends Activity {
                 }
             }
         }));
+        controls.addView(btn("镜像", new View.OnClickListener() {
+            public void onClick(View v) {
+                showRoms();
+            }
+        }));
         root.addView(controls);
 
         console = new TextView(this);
@@ -349,6 +354,69 @@ public class MainActivity extends Activity {
                 boot();
             }
         }).start();
+    }
+
+        /* 两仪形态的界面：镜像管理（列出 / 校验 / 选择 / 持久化）。
+     * 选择只影响“启动入口”的状态显示；本环境不引导 AOSP（缺 root/SELinux
+     * 与可启动镜像），状态机会把原因写出来，而不是假装启动成功。 */
+    private void showRoms() {
+        File dir = new File(getExternalFilesDir(null), "rom");
+        if (!dir.isDirectory()) dir.mkdirs();
+        File[] files = dir.listFiles();
+        java.util.List<File> roms = new java.util.ArrayList<File>();
+        StringBuilder sb = new StringBuilder();
+        if (files != null) {
+            java.util.Arrays.sort(files);
+            for (int i = 0; i < files.length; i++) {
+                File f = files[i];
+                String n = f.getName().toLowerCase();
+                if (!f.isFile()) continue;
+                if (!n.endsWith(".zip") && !n.endsWith(".img") && !n.endsWith(".gz")) continue;
+                roms.add(f);
+                sb.append(roms.size()).append(". ").append(f.getName())
+                        .append("  ").append(f.length() / (1024 * 1024)).append(" MB")
+                        .append("  @").append(f.lastModified()).append("\n");
+            }
+        }
+        SharedPreferences sp = getSharedPreferences("sixiang", MODE_PRIVATE);
+        String cur = sp.getString("rom.path", "");
+        sb.append("\n当前选择：").append(cur.length() > 0 ? new File(cur).getName() : "（无）");
+        sb.append("\n目录：").append(dir.getAbsolutePath());
+        sb.append("\n\n本环境不引导 AOSP 系统栈（缺 root/SELinux 与可启动镜像），");
+        sb.append("\n选择镜像只影响启动状态机的显示。");
+        final java.util.List<File> picked = roms;
+        String[] names = new String[picked.size()];
+        for (int i = 0; i < picked.size(); i++) names[i] = picked.get(i).getName();
+        new AlertDialog.Builder(this)
+                .setTitle("镜像管理")
+                .setMessage(sb.toString())
+                .setItems(names, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        selectRom(picked.get(which));
+                    }
+                })
+                .setNeutralButton("清除选择", new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        getSharedPreferences("sixiang", MODE_PRIVATE).edit()
+                                .remove("rom.path").apply();
+                        say("镜像：已清除选择");
+                    }
+                })
+                .setPositiveButton("关闭", null)
+                .show();
+        say("镜像：目录内 " + picked.size() + " 个候选");
+    }
+
+    /* 选择镜像 = 按镜像持久化（path / size / mtime），并给启动状态机一个明确状态。 */
+    private void selectRom(File f) {
+        getSharedPreferences("sixiang", MODE_PRIVATE).edit()
+                .putString("rom.path", f.getAbsolutePath())
+                .putLong("rom.size", f.length())
+                .putLong("rom.mtime", f.lastModified())
+                .apply();
+        say("镜像：已选择 " + f.getName() + "（" + (f.length() / (1024 * 1024)) + " MB）");
+        say("镜像校验：size=" + f.length() + " mtime=" + f.lastModified());
+        say("启动状态：已就绪（未引导）— 缺 root/SELinux 与可启动镜像，不进入 booting");
     }
 
     private Button btn(String text, View.OnClickListener l) {
