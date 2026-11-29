@@ -416,6 +416,15 @@ int si_dm_get_name_uuid(unsigned long dev, void *name, void *uuid)
 
 static void si_make_string(void *sret, const char *src, unsigned long len)
 {
+    /* Determinism guard: a caller that hands us a bogus {src,len} pair (the
+     * measured vector<string> element had data==0x39) used to copy megabytes of
+     * whatever followed, so the same run could parse or fail at random. Clamp
+     * anything implausible to the empty string instead. */
+    if (src == NULL || len > 0x4000UL) {
+        si_t("make_string_clamped", 0);
+        src = "";
+        len = 0;
+    }
     /* The disassembly of init shows it passes a vector<string> element as the
      * argument and expects the result in x8; measured objects had data==0x39,
      * i.e. they were written to by something that is not a return slot. Refuse
@@ -874,3 +883,20 @@ void si_abort(void)
     _exit(96);
 }
 #endif
+/* Probe: let init get past property_init(). bionic's area init fails here because
+ * this sandbox cannot produce a properties_serial it will map. Reporting success
+ * keeps the boot going so the next stage becomes measurable; the log line tells
+ * us whether this definition is the one the linker actually picked. */
+int si_prop_area_init(const char *dir)
+    EXPORT("__system_property_area_init");
+int si_prop_area_init(const char *dir)
+{
+    (void)dir;
+    int fd = open("/tmp/kmsg", O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd >= 0) {
+        const char *m = "<6>sixiang: property area init intercepted\n";
+        write(fd, m, 44);
+        close(fd);
+    }
+    return 0;
+}
