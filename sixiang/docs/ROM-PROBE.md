@@ -91,7 +91,37 @@ rc=139 (SIGSEGV)
 真机 `/system/bin/init` 也不会有别的结果：它是 `0600 root:root`，app uid 连读都读不到
 （`init-probe.sh` 里那条 `Permission denied` 就是用 system shell 身份实测的）。
 
-## 4. 崩溃定位（本轮新增的探针与结论）
+## 4. 崩溃定位（含一个真实 ABI 修复）
+
+`init` 第二阶段死在一处 SIGSEGV。定位它需要三样东西，都已固化进
+`rom/libvendorsupport_stub.c`：
+
+1. **信号处理器必须走内核 ABI**（`rt_sigaction`，`svc #0`，`sigsetsize=8`），
+   因为库用 musl 头编译、跑在 bionic 进程里，musl 的 `struct sigaction` 交给 bionic 的
+   `sigaction()` 会静默失败。装成功与否写进 `/tmp/si-crash.log`：
+   `si-shim: armed segv=0 bus=0 ill=0 abrt=0`。
+2. **报告要落文件**：`init` 会把 stdio 接到 `/dev/null`，所以写 `/tmp/si-crash.log`
+   和 `/tmp/si-maps.log`（整套 maps）。
+3. **`ucontext` 偏移必须校准**，不能照抄公式。库内置一次自校准：设 `SI_SELFTEST=1`
+   时故意触发一次 SEGV，把“预期 pc”和 `ucontext` 前 80 个字一起 dump，从中反推真实偏移。
+   实测结果是 `uc_mcontext` 在 **176**（不是 168），`pc` 在 0x1B8、`sp` 在 0x1B0。
+   修正后 `Trim<const std::string&>` 的崩溃点才第一次可读：
+
+   ```
+   pc → libbase.so +0x24f0
+   24f0: ldr x1, [x1]        ← x1 是传进来的 string&，却是 tagged 堆指针
+   ```
+
+4. **由此找到的真 bug（已修）**：AArch64 AAPCS 把“返回非平凡对象”的间接结果地址放在
+   **x8**，参数仍从 **x0** 开始。而所有 shim 都按 `x0=sret, x1=第一个参数` 写，
+   于是每个返回 `std::string` 的补丁函数都错位一格——`Trim(const std::string&)`
+   拿到的是堆里某个值，解引用就越界（`fault=0x7fa5c6c000`，正好是 scudo 分配后的空页）。
+   现在统一 `void *sret = si_sret();`（`mov x0, x8`），参数按 x0 起算。
+
+修复后崩溃签名变了（说明越过了原来那一处）：新报告是 `fault=0x39`，
+即某个近空指针（`0x39`）被解引用——这是下一处要查的地方。
+
+**这条没有结论，不要当成已解决。**
 
 `init` 第二阶段现在死在一处 SIGSEGV。定位它需要两样东西，都已固化进
 `rom/libvendorsupport_stub.c`：

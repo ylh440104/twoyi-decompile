@@ -27,6 +27,16 @@
 static const char *si_last[8];
 static volatile int si_last_i;
 
+static int g_selftest;
+static unsigned long g_selftest_pc;
+
+__attribute__((noinline)) static void si_break_here(void)
+{
+    g_selftest_pc = (unsigned long)(void *)&&here;
+here:
+    *(volatile int *)0 = 1;
+}
+
 static void si_t(const char *n)
 {
     si_last[si_last_i++ & 7] = n;
@@ -34,6 +44,19 @@ static void si_t(const char *n)
 
 /* Build a long-mode libc++ string in *sret. Declared here because several
  * shims above its definition need it; the definition documents the layout. */
+/* AArch64 AAPCS: a function returning a non-trivial object receives the
+ * indirect result address in **x8**, and its arguments still start in x0. The
+ * shims below were written as if sret were x0 and arguments started in x1,
+ * which shifted every string-returning call by one register -- that is what
+ * handed a tagged heap pointer to Trim<std::string const&>, which then read
+ * past its page and faulted. */
+static void *si_sret(void)
+{
+    void *p;
+    __asm__ volatile("mov %0, x8" : "=r"(p));
+    return p;
+}
+
 static void si_make_string(void *sret, const char *src, unsigned long len);
 
 /* ---------------------------------------------------------------- libbase -- */
@@ -44,19 +67,21 @@ static void si_make_string(void *sret, const char *src, unsigned long len);
     "_ZN7android4base4JoinIRKNSt3__16vectorINS2_12basic_stringIcNS2_11"      \
     "char_traitsIcEENS2_9allocatorIcEEEENS7_IS9_EEEE" SEP "EES9_OT_T0_"
 
-void si_join_char(void *sret, const void *vec, long sep)
+void si_join_char(const void *vec, long sep)
     EXPORT(JOIN_NAME("c"));
-void si_join_char(void *sret, const void *vec, long sep)
+void si_join_char(const void *vec, long sep)
 {
+    void *sret = si_sret();
     (void)vec;
     (void)sep;
     si_make_string(sret, "", 0);
 }
 
-void si_join_str(void *sret, const void *vec, const char *sep)
+void si_join_str(const void *vec, const char *sep)
     EXPORT("_ZN7android4base4JoinIRNSt3__16vectorINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS7_IS9_EEEEPKcEES9_OT_T0_");
-void si_join_str(void *sret, const void *vec, const char *sep)
+void si_join_str(const void *vec, const char *sep)
 {
+    void *sret = si_sret();
     (void)vec;
     (void)sep;
     si_make_string(sret, "", 0);
@@ -78,10 +103,11 @@ void si_write_string_to_fd(const void *ptr, unsigned long size, int fd)
 
 /* android::base::MakeResultErrorWithCode(string&&, Errno) -> Result<T>.
  * Probe: zeroed Result; init only builds it on an error path. */
-void si_result_error(void *sret, void *msg, int errno_value)
+void si_result_error(void *msg, int errno_value)
     EXPORT("_ZN7android4base23MakeResultErrorWithCodeEONSt3__112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEENS0_5ErrnoE");
-void si_result_error(void *sret, void *msg, int errno_value)
+void si_result_error(void *msg, int errno_value)
 {
+    void *sret = si_sret();
     (void)msg;
     (void)errno_value;
     unsigned char *p = (unsigned char *)sret;
@@ -92,10 +118,11 @@ void si_result_error(void *sret, void *msg, int errno_value)
 
 /* fmt::v12::vformat(string_view, format_args) -> std::string. No libc++
  * dependency: a long-mode string around a malloc'd copy of the format text. */
-void si_fmt_vformat(void *sret, const char *fmt, unsigned long len, ...)
+void si_fmt_vformat(const char *fmt, unsigned long len, ...)
     EXPORT("_ZN3fmt3v127vformatENS0_17basic_string_viewIcEENS0_17basic_format_argsINS0_7contextEEE");
-void si_fmt_vformat(void *sret, const char *fmt, unsigned long len, ...)
+void si_fmt_vformat(const char *fmt, unsigned long len, ...)
 {
+    void *sret = si_sret();
     char **data = (char **)sret;
     unsigned long *size = (unsigned long *)((char *)sret + 8);
     unsigned long *cap = (unsigned long *)((char *)sret + 16);
@@ -254,10 +281,11 @@ int si_is_fbe_enabled(void)
 
 /* android::base::Basename(string_view) -> std::string. Real: the part after the
  * last slash, built as a long-mode libc++ string (no libc++ dependency). */
-void si_basename(void *sret, const char *p, unsigned long n)
+void si_basename(const char *p, unsigned long n)
     EXPORT("_ZN7android4base8BasenameENSt3__117basic_string_viewIcNS1_11char_traitsIcEEEE");
-void si_basename(void *sret, const char *p, unsigned long n)
+void si_basename(const char *p, unsigned long n)
 {
+    void *sret = si_sret();
     char **data = (char **)sret;
     unsigned long *size = (unsigned long *)((char *)sret + 8);
     unsigned long *cap = (unsigned long *)((char *)sret + 16);
@@ -282,10 +310,11 @@ const char si_vendorsupport_stub[] = "sixiang-libvendorsupport-stub";
 
 /* android::base::Dirname(string_view) -> std::string. Real: everything before
  * the last slash ("." when there is none). */
-void si_dirname(void *sret, const char *p, unsigned long n)
+void si_dirname(const char *p, unsigned long n)
     EXPORT("_ZN7android4base7DirnameENSt3__117basic_string_viewIcNS1_11char_traitsIcEEEE");
-void si_dirname(void *sret, const char *p, unsigned long n)
+void si_dirname(const char *p, unsigned long n)
 {
+    void *sret = si_sret();
     char **data = (char **)sret;
     unsigned long *size = (unsigned long *)((char *)sret + 8);
     unsigned long *cap = (unsigned long *)((char *)sret + 16);
@@ -362,10 +391,11 @@ static int si_is_trim(char c)
 }
 
 /* android::base::Trim(string_view) -> std::string. Real. */
-void si_trim_sv(void *sret, const char *p, unsigned long n)
+void si_trim_sv(const char *p, unsigned long n)
     EXPORT("_ZN7android4base4TrimINSt3__117basic_string_viewIcNS2_11char_traitsIcEEEEEENS2_12basic_stringIcS5_NS2_9allocatorIcEEEEOT_");
-void si_trim_sv(void *sret, const char *p, unsigned long n)
+void si_trim_sv(const char *p, unsigned long n)
 {
+    void *sret = si_sret();
     unsigned long b = 0;
     unsigned long e = n;
     while (b < e && si_is_trim(p[b])) b++;
@@ -374,22 +404,28 @@ void si_trim_sv(void *sret, const char *p, unsigned long n)
 }
 
 /* android::base::Trim(std::string const&) -> std::string. Real. */
-void si_trim_str(void *sret, const void *str)
+void si_trim_str(const void *str)
     EXPORT("_ZN7android4base4TrimIRKNSt3__112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEEES8_OT_");
-void si_trim_str(void *sret, const void *str)
+void si_trim_str(const void *str)
 {
+    void *sret = si_sret();
     const char *p = *(const char *const *)str;
     unsigned long n = *(const unsigned long *)((const char *)str + 8);
     if (p == NULL) n = 0;
-    si_trim_sv(sret, p, n);
+    unsigned long b = 0;
+    unsigned long e = n;
+    while (b < e && si_is_trim(p[b])) b++;
+    while (e > b && si_is_trim(p[e - 1])) e--;
+    si_make_string(sret, p + b, e - b);
 }
 
 /* android::base::Join(std::set<std::string>&, char const*) -> std::string.
  * Diagnostics only; an empty (valid) string is safe. */
-void si_join_set(void *sret, const void *set, const void *sep)
+void si_join_set(const void *set, const void *sep)
     EXPORT("_ZN7android4base4JoinIRNSt3__13setINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS2_4lessIS9_EENS7_IS9_EEEEPKcEES9_OT_T0_");
-void si_join_set(void *sret, const void *set, const void *sep)
+void si_join_set(const void *set, const void *sep)
 {
+    void *sret = si_sret();
     (void)set;
     (void)sep;
     si_make_string(sret, "", 0);
@@ -464,7 +500,7 @@ struct k_ucontext {
     void *uc_link;
     unsigned long uc_stack[3];
     unsigned long uc_sigmask;
-    unsigned char pad[120];          /* 1024/8 - sizeof(kernel sigset_t) */
+    unsigned char pad[128];          /* calibrated: uc_mcontext sits at 176, not 168 */
     struct k_sigcontext uc_mcontext;
 };
 
@@ -594,6 +630,29 @@ static void si_handler(int sig, void *info, void *uctx)
 {
     (void)info;
     struct k_ucontext *u = (struct k_ucontext *)uctx;
+    if (g_selftest) {
+        /* Calibration: we know exactly which instruction faulted, so dumping the
+         * raw frame tells us where pc/lr/sp really live in the kernel ucontext. */
+        char b[1400];
+        int o = 0;
+        const char *p = "si-selftest: expect=";
+        while (*p) b[o++] = *p++;
+        o += si_app_hex(g_selftest_pc, b + o);
+        p = " words:";
+        while (*p) b[o++] = *p++;
+        unsigned long *w = (unsigned long *)uctx;
+        for (int i = 0; i < 80; i++) {
+            b[o++] = ' ';
+            o += si_app_hex(w[i], b + o);
+        }
+        b[o++] = '\n';
+        int fd = open("/tmp/si-crash.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if (fd >= 0) {
+            write(fd, b, (unsigned long)o);
+            close(fd);
+        }
+        _exit(95);
+    }
     si_report(sig, (void *)u->uc_mcontext.pc, (void *)u->uc_mcontext.regs[30],
               (void *)u->uc_mcontext.sp);
     {
@@ -673,6 +732,10 @@ __attribute__((constructor)) static void si_ctor(void)
         }
     }
     write(2, "si-shim: crash handlers armed\n", 30);
+    if (getenv("SI_SELFTEST") != NULL) {
+        g_selftest = 1;
+        si_break_here();          /* never returns: the handler calibrates */
+    }
 }
 
 /* init's LOG(FATAL)/CHECK reaches abort() through libbase's PLT, so when this
