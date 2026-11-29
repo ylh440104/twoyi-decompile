@@ -37,9 +37,14 @@ here:
     *(volatile int *)0 = 1;
 }
 
+static void *si_sret(void);
+static unsigned long si_last_sret[8];
+
 static void si_t(const char *n)
 {
-    si_last[si_last_i++ & 7] = n;
+    int i = si_last_i++ & 7;
+    si_last[i] = n;
+    si_last_sret[i] = (unsigned long)si_sret();
 }
 
 /* Build a long-mode libc++ string in *sret. Declared here because several
@@ -71,6 +76,7 @@ void si_join_char(const void *vec, long sep)
     EXPORT(JOIN_NAME("c"));
 void si_join_char(const void *vec, long sep)
 {
+    si_t("join_char");
     void *sret = si_sret();
     (void)vec;
     (void)sep;
@@ -81,6 +87,7 @@ void si_join_str(const void *vec, const char *sep)
     EXPORT("_ZN7android4base4JoinIRNSt3__16vectorINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS7_IS9_EEEEPKcEES9_OT_T0_");
 void si_join_str(const void *vec, const char *sep)
 {
+    si_t("join_str");
     void *sret = si_sret();
     (void)vec;
     (void)sep;
@@ -122,6 +129,7 @@ void si_fmt_vformat(const char *fmt, unsigned long len, ...)
     EXPORT("_ZN3fmt3v127vformatENS0_17basic_string_viewIcEENS0_17basic_format_argsINS0_7contextEEE");
 void si_fmt_vformat(const char *fmt, unsigned long len, ...)
 {
+    si_t("fmt");
     void *sret = si_sret();
     char **data = (char **)sret;
     unsigned long *size = (unsigned long *)((char *)sret + 8);
@@ -285,6 +293,7 @@ void si_basename(const char *p, unsigned long n)
     EXPORT("_ZN7android4base8BasenameENSt3__117basic_string_viewIcNS1_11char_traitsIcEEEE");
 void si_basename(const char *p, unsigned long n)
 {
+    si_t("basename");
     void *sret = si_sret();
     char **data = (char **)sret;
     unsigned long *size = (unsigned long *)((char *)sret + 8);
@@ -314,6 +323,7 @@ void si_dirname(const char *p, unsigned long n)
     EXPORT("_ZN7android4base7DirnameENSt3__117basic_string_viewIcNS1_11char_traitsIcEEEE");
 void si_dirname(const char *p, unsigned long n)
 {
+    si_t("dirname");
     void *sret = si_sret();
     char **data = (char **)sret;
     unsigned long *size = (unsigned long *)((char *)sret + 8);
@@ -391,15 +401,23 @@ static int si_is_trim(char c)
 }
 
 /* android::base::Trim(string_view) -> std::string. Real. */
-void si_trim_sv(const void *view)
+void si_trim_sv(const void *view, unsigned long sz)
     EXPORT("_ZN7android4base4TrimINSt3__117basic_string_viewIcNS2_11char_traitsIcEEEEEENS2_12basic_stringIcS5_NS2_9allocatorIcEEEEOT_");
-void si_trim_sv(const void *view)
+void si_trim_sv(const void *view, unsigned long sz)
 {
     void *sret = si_sret();
-    /* The mangled name ends in OT_, i.e. the argument is an *rvalue reference*:
-     * x0 points at the string_view, it is not the view split across x0/x1. */
+    si_t("trim_sv");
+    /* Two shapes show up in practice: a reference (x0 -> the view) and the view
+     * passed by value (x0 = data, x1 = size). Dereferencing a by-value call
+     * reads the first 8 bytes of the *string* as a pointer -- with "9" that is
+     * 0x39 and the copy then faults. A data pointer that small cannot be a view
+     * object, so fall back to the by-value reading. */
     const char *p = *(const char *const *)view;
     unsigned long n = *(const unsigned long *)((const char *)view + 8);
+    if ((unsigned long)p < 0x10000UL) {
+        p = (const char *)view;
+        n = sz;
+    }
     if (p == NULL) n = 0;
     unsigned long b = 0;
     unsigned long e = n;
@@ -413,6 +431,7 @@ void si_trim_str(const void *str)
     EXPORT("_ZN7android4base4TrimIRKNSt3__112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEEES8_OT_");
 void si_trim_str(const void *str)
 {
+    si_t("trim_str");
     void *sret = si_sret();
     const char *p = *(const char *const *)str;
     unsigned long n = *(const unsigned long *)((const char *)str + 8);
@@ -430,6 +449,7 @@ void si_join_set(const void *set, const void *sep)
     EXPORT("_ZN7android4base4JoinIRNSt3__13setINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS2_4lessIS9_EENS7_IS9_EEEEPKcEES9_OT_T0_");
 void si_join_set(const void *set, const void *sep)
 {
+    si_t("join_set");
     void *sret = si_sret();
     (void)set;
     (void)sep;
@@ -686,10 +706,13 @@ static void si_handler(int sig, void *info, void *uctx)
         const char *p = "si-last:";
         while (*p) b[o++] = *p++;
         for (int i = 0; i < 8; i++) {
-            const char *n = si_last[(si_last_i + i) & 7];
+            int k = (si_last_i + i) & 7;
+            const char *n = si_last[k];
             if (n == NULL) continue;
             b[o++] = ' ';
-            while (*n != 0 && o < 190) b[o++] = *n++;
+            while (*n != 0 && o < 150) b[o++] = *n++;
+            b[o++] = '@';
+            o += si_app_hex(si_last_sret[k], b + o);
         }
         b[o++] = '\n';
         int fd = open("/tmp/si-crash.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
