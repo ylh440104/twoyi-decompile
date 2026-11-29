@@ -1,10 +1,10 @@
 # guest run report
 
-commit: 77460917c23f5c7a57b806623c13b1f21a3a4adf
-run:    https://github.com/ylh440104/twoyi-decompile/actions/runs/46226984626
+commit: cc22461454bc7fe269c7da7acc6c18c58c518a99
+run:    https://github.com/ylh440104/twoyi-decompile/actions/runs/46227168581
 
 ```
-total 3244
+total 3240
 -rwxr-xr-x+ 1 root 2000 2469280 Jan  1  1970 linker64
 -rwxr-xr-x+ 1 root 2000  318504 Jan  1  2009 sh
 -rwxr-xr-x+ 1 root 2000  611160 Jan  1  2009 toybox
