@@ -1,7 +1,37 @@
 # 交接文档（SiXiang / 两仪复刻）
 
 > 写给接手的人。只写事实和可复核的证据，不写愿望。
-> 截稿时 `HEAD = cbe66e17`。
+> 本文初稿写于 `cbe66e17`；2026-11-29 接手复核后的状态见下面的“接手复核”段。
+
+> **2026-11-29 接手复核（本轮）**
+>
+> 交接时 `HEAD = cbe66e17` 的 UI job 实际是 **failure**（run `46211802370`），3 条 FAIL：
+> `no guest frames arrived` / `the system panel never got data` / `the container shell never attached`。
+> 日志定位到三处回归，已修复：
+> 1. `sx init` 解析完 `init.rc` 后又把服务表覆盖成单个 `wms`（`nsvc = 1`），`sm`/`sh` 从未启动；
+>    改为只在 `nsvc == 0` 时用内置 `wms` 兜底。
+> 2. `startScreen` 固定等 3 s 再查帧，而 guest 的 ctl 连接约 3.7 s 才到，明明有帧却记 FAIL；
+>    改为首帧到达时在 `blit()` 打印 PASS，15 s 只作失败诊断。
+> 3. `boot()` 在 ctl 连接前就发 `svcs`/`props`，系统面板永远收不到；改为 `hello` 握手后发送。
+>
+> 另修：
+> - Activity 被系统 relaunch 时，旧实例的 boot 线程和新实例抢同一个抽象 socket
+>   （`Address already in use`，两份 init）。现在 `onDestroy` 总是停容器并置 `alive=false`，
+>   `boot`/`startScreen` 在绑定和起进程前检查；同时补 `singleTask` 与更全的 `configChanges`，
+>   实测不再重建。
+> - shell 之前执行 `toybox sh`；Android toybox 没有 `sh` applet，退出 127，主机每 500 ms 重连。
+>   现在 `SIXIANG_SHELL` 指向 guest 的 `/system/bin/sh`（mksh），bundle 已加入该文件，
+>   接入后 0 次断开。
+> - APK job 与 guest job 并发时，前者会把旧的 `guest/dist` 覆盖回 main；现在 APK job 只 stage
+>   `sx-arm64`/`sx-build.log`，不 stage `sixiang-guest.zip`。
+>
+> 验证：`sixiang-ui` run `46226590782`（11/11 PASS，shell 稳定）；`sixiang-guest` run
+> `46227168581`；`sixiang-apk` run `46227577349`。当前 `main = 67553392`，APK 4,301,595 B，
+> sha256 `8ccdb59aa5dacff6b66edd330d7899fa2e48791811684a138a1d924844f9775e`，
+> `assets/guest.zip` 含 `system/bin/sh`。
+>
+> 核心缺口（未变）：SELinux/root、AOSP `init`/`zygote`/`system_server`/`SurfaceFlinger`、
+> 真实 `IServiceManager` AIDL 信封。以上仍不是本轮能补的代码。
 
 ---
 
