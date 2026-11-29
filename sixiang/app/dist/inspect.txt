@@ -9,25 +9,27 @@ feature-group: label=''
   uses-feature: name='android.hardware.faketouch'
   uses-implied-feature: name='android.hardware.faketouch' reason='default feature for all apps'
 main
+other-activities
 supports-screens: 'small' 'normal' 'large' 'xlarge'
-supports-any-density: 'true'
 
 ## zip
 Archive:  sixiang/app/dist/SiXiang.apk
   Length      Date    Time    Name
 ---------  ---------- -----   ----
-     2040  1980-01-01 00:00   AndroidManifest.xml
+     2204  1980-01-01 00:00   AndroidManifest.xml
       560  1980-01-01 00:00   resources.arsc
-    50148  2026-11-29 05:05   classes.dex
-   892584  2026-11-29 05:05   lib/arm64-v8a/libmini_loader.so
-    17200  2026-11-29 05:05   lib/arm64-v8a/libsixiang_binder.so
-  3828868  2026-11-29 05:05   assets/guest.zip
-    56720  2026-11-29 05:05   assets/sx
-      790  2026-11-29 05:05   META-INF/SIXIANG.SF
-     2103  2026-11-29 05:05   META-INF/SIXIANG.RSA
-      663  2026-11-29 05:05   META-INF/MANIFEST.MF
+    60036  2026-11-29 05:26   classes.dex
+   892584  2026-11-29 05:26   lib/arm64-v8a/libmini_loader.so
+    17200  2026-11-29 05:26   lib/arm64-v8a/libsixiang_binder.so
+  3828868  2026-11-29 05:26   assets/guest.zip
+    16809  2026-11-29 05:26   assets/sample.apk
+    56720  2026-11-29 05:26   assets/sx
+     6686  2026-11-29 05:26   assets/sample.apk.idsig
+      974  2026-11-29 05:26   META-INF/SIXIANG.SF
+     2103  2026-11-29 05:26   META-INF/SIXIANG.RSA
+      847  2026-11-29 05:26   META-INF/MANIFEST.MF
 ---------                     -------
-  4851676                     10 files
+  4885591                     12 files
 
 ## certs
 Signer #1 certificate DN: CN=SiXiang, OU=sixiang, O=sixiang, L=NA, ST=NA, C=CN
