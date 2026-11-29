@@ -205,6 +205,12 @@ adb shell am start -W -n "$APP/.GuestAppActivity" \
 sleep 4
 adb exec-out screencap -p > "$OUT/ui-guest.png" 2>/dev/null || true
 log "ui-guest.png: $(ls -l "$OUT/ui-guest.png" 2>/dev/null | awk '{print $5}') bytes"
+log ""
+log "== guest APK crash dump =="
+adb logcat -d -b crash -v threadtime 2>/dev/null | tail -60 | tee -a "$LOG"
+adb logcat -d -s AndroidRuntime:E ActivityTaskManager:I SiXiang:V 2>/dev/null | tail -80 | tee -a "$LOG"
+log "$ adb shell dumpsys activity activities | grep -A3 io.sixiang"
+adb shell dumpsys activity activities 2>/dev/null | grep -A3 'io.sixiang' | head -20 | tee -a "$LOG"
 
 log ""
 log "== logcat (SiXiang) =="

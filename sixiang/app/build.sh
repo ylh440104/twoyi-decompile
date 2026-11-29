@@ -104,6 +104,7 @@ cp "$GUEST/base.apk" "$GUEST/unsigned.apk" || exit 1
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$ALIAS" \
     --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
     --out "$WORK/stage/assets/sample.apk" "$GUEST/aligned.apk" || exit 1
+rm -f "$WORK/stage/assets/sample.apk.idsig"
 ls -l "$WORK/stage/assets/sample.apk" || exit 1
 
 echo

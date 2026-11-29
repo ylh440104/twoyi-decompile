@@ -65,6 +65,7 @@ public class GuestAppActivity extends Activity {
         Intent it = getIntent();
         apkPath = it.getStringExtra("apk");
         activityName = it.getStringExtra("activity");
+        Log.i(TAG, "GuestAppActivity onCreate apk=" + apkPath + " activity=" + activityName);
         if ("sample".equals(apkPath)) {
             try {
                 apkPath = extractAsset("sample.apk");
