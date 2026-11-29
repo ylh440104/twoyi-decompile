@@ -416,6 +416,17 @@ int si_dm_get_name_uuid(unsigned long dev, void *name, void *uuid)
 
 static void si_make_string(void *sret, const char *src, unsigned long len)
 {
+    /* The disassembly of init shows it passes a vector<string> element as the
+     * argument and expects the result in x8; measured objects had data==0x39,
+     * i.e. they were written to by something that is not a return slot. Refuse
+     * to write far outside our own stack, so a bogus sret cannot corrupt guest
+     * data again. */
+    char here;
+    long delta = (long)((char *)sret - &here);
+    if (delta > 32L * 1024 * 1024 || delta < -32L * 1024 * 1024) {
+        si_t("sret_skip", 0);
+        return;
+    }
     si_t("make_string", __builtin_return_address(0));
     char **data = (char **)sret;
     unsigned long *size = (unsigned long *)((char *)sret + 8);
