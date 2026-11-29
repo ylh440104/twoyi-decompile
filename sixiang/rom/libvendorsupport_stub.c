@@ -97,7 +97,10 @@ void si_join_char(const void *vec, long sep)
 void si_join_char(const void *vec, long sep)
 {
     si_t("join_char", __builtin_return_address(0));
-    void *sret = si_sret();
+    /* x8 is caller-saved: calling si_sret() could already have clobbered it.
+     * Read it inline as the very first statement instead. */
+    void *sret;
+    __asm__ volatile("mov %0, x8" : "=r"(sret));
     (void)vec;
     (void)sep;
     si_make_string(sret, "", 0);
@@ -108,7 +111,10 @@ void si_join_str(const void *vec, const char *sep)
 void si_join_str(const void *vec, const char *sep)
 {
     si_t("join_str", __builtin_return_address(0));
-    void *sret = si_sret();
+    /* x8 is caller-saved: calling si_sret() could already have clobbered it.
+     * Read it inline as the very first statement instead. */
+    void *sret;
+    __asm__ volatile("mov %0, x8" : "=r"(sret));
     (void)vec;
     (void)sep;
     si_make_string(sret, "", 0);
@@ -134,7 +140,10 @@ void si_result_error(void *msg, int errno_value)
     EXPORT("_ZN7android4base23MakeResultErrorWithCodeEONSt3__112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEENS0_5ErrnoE");
 void si_result_error(void *msg, int errno_value)
 {
-    void *sret = si_sret();
+    /* x8 is caller-saved: calling si_sret() could already have clobbered it.
+     * Read it inline as the very first statement instead. */
+    void *sret;
+    __asm__ volatile("mov %0, x8" : "=r"(sret));
     (void)msg;
     (void)errno_value;
     unsigned char *p = (unsigned char *)sret;
@@ -150,7 +159,10 @@ void si_fmt_vformat(const char *fmt, unsigned long len, ...)
 void si_fmt_vformat(const char *fmt, unsigned long len, ...)
 {
     si_t("fmt", __builtin_return_address(0));
-    void *sret = si_sret();
+    /* x8 is caller-saved: calling si_sret() could already have clobbered it.
+     * Read it inline as the very first statement instead. */
+    void *sret;
+    __asm__ volatile("mov %0, x8" : "=r"(sret));
     char **data = (char **)sret;
     unsigned long *size = (unsigned long *)((char *)sret + 8);
     unsigned long *cap = (unsigned long *)((char *)sret + 16);
@@ -314,7 +326,10 @@ void si_basename(const char *p, unsigned long n)
 void si_basename(const char *p, unsigned long n)
 {
     si_t("basename", __builtin_return_address(0));
-    void *sret = si_sret();
+    /* x8 is caller-saved: calling si_sret() could already have clobbered it.
+     * Read it inline as the very first statement instead. */
+    void *sret;
+    __asm__ volatile("mov %0, x8" : "=r"(sret));
     char **data = (char **)sret;
     unsigned long *size = (unsigned long *)((char *)sret + 8);
     unsigned long *cap = (unsigned long *)((char *)sret + 16);
@@ -344,7 +359,10 @@ void si_dirname(const char *p, unsigned long n)
 void si_dirname(const char *p, unsigned long n)
 {
     si_t("dirname", __builtin_return_address(0));
-    void *sret = si_sret();
+    /* x8 is caller-saved: calling si_sret() could already have clobbered it.
+     * Read it inline as the very first statement instead. */
+    void *sret;
+    __asm__ volatile("mov %0, x8" : "=r"(sret));
     char **data = (char **)sret;
     unsigned long *size = (unsigned long *)((char *)sret + 8);
     unsigned long *cap = (unsigned long *)((char *)sret + 16);
@@ -425,7 +443,10 @@ void si_trim_sv(const char *p, unsigned long n)
     EXPORT("_ZN7android4base4TrimINSt3__117basic_string_viewIcNS2_11char_traitsIcEEEEEENS2_12basic_stringIcS5_NS2_9allocatorIcEEEEOT_");
 void si_trim_sv(const char *p, unsigned long n)
 {
-    void *sret = si_sret();
+    /* x8 is caller-saved: calling si_sret() could already have clobbered it.
+     * Read it inline as the very first statement instead. */
+    void *sret;
+    __asm__ volatile("mov %0, x8" : "=r"(sret));
     si_capture_args();
     si_t("trim_sv", __builtin_return_address(0));
     /* Measured from the entry registers of the crashing call: x0 = data, x1 = size.
@@ -447,7 +468,10 @@ void si_trim_str(const void *str)
 {
     si_capture_args();
     si_t("trim_str", __builtin_return_address(0));
-    void *sret = si_sret();
+    /* x8 is caller-saved: calling si_sret() could already have clobbered it.
+     * Read it inline as the very first statement instead. */
+    void *sret;
+    __asm__ volatile("mov %0, x8" : "=r"(sret));
     const char *p = *(const char *const *)str;
     unsigned long n = *(const unsigned long *)((const char *)str + 8);
     if (p == NULL) n = 0;
@@ -465,7 +489,10 @@ void si_join_set(const void *set, const void *sep)
 void si_join_set(const void *set, const void *sep)
 {
     si_t("join_set", __builtin_return_address(0));
-    void *sret = si_sret();
+    /* x8 is caller-saved: calling si_sret() could already have clobbered it.
+     * Read it inline as the very first statement instead. */
+    void *sret;
+    __asm__ volatile("mov %0, x8" : "=r"(sret));
     (void)set;
     (void)sep;
     si_make_string(sret, "", 0);
