@@ -257,15 +257,6 @@ if grep -q 'init: boot complete' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: no guest init boot"
 fi
-# System panel path: the guest answered  + , i.e. the app asked the
-# container about itself and got its service table and properties back.
-if grep -q '系统: ' "/logcat.txt" 2>/dev/null; then
-    log "PASS: the container reported its service table and properties"
-    ok=1
-else
-    log "FAIL: the system panel never got data"
-fi
-
 # System panel path: the app asks the container about itself at boot, so the
 # guest's service table and property list must come back.
 if grep -q '系统: ' "$OUT/logcat.txt" 2>/dev/null; then

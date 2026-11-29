@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
     private TextView recentsEmpty;
 
     private volatile boolean busy;
+    private volatile boolean alive = true;
     private volatile boolean streaming;
     private volatile int frames;
     private int fpsBase;
@@ -437,8 +438,13 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         android.util.Log.i("SiXiang", "onDestroy " + Integer.toHexString(hashCode())
                 + " changing=" + isChangingConfigurations());
-        if (!isChangingConfigurations()) shutdown();
+        /* A relaunch creates the new instance before the old boot thread has
+         * finished. Stop this instance's container and mark it dead so that
+         * thread cannot bind the ctl socket after the new instance starts. */
+        alive = false;
+        shutdown();
         closeQuietly(server);
+        server = null;
         super.onDestroy();
     }
 
@@ -676,6 +682,7 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ boot
 
     private void boot() {
+        if (!alive) return;
         if (busy) {
             say("(正在运行，忽略)");
             return;
@@ -715,6 +722,7 @@ public class MainActivity extends Activity {
             }
             sayBoth("loader", loader.getAbsolutePath());
 
+            if (!alive) return;
             say("画面通道（socket + memfd）");
             startScreen(linker64);
 
@@ -762,8 +770,10 @@ public class MainActivity extends Activity {
     }
 
     private void startScreen(File linker64) {
+        if (!alive) return;
         try {
             ensureServer();
+            if (!alive) return;
 
             if (BinderBridge.load()) {
                 int sc = BinderBridge.selfCheck();
@@ -814,6 +824,7 @@ public class MainActivity extends Activity {
             pb.environment().put("SIXIANG_DPI", String.valueOf(dpi));
             pb.redirectErrorStream(true);
 
+            if (!alive) return;
             screenProc = pb.start();
             sayBoth("init", bin.length() + " B · " + fbW + "x" + fbH + " · dpi " + dpi);
 
