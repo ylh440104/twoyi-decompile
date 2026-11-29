@@ -123,6 +123,7 @@ tail -3 "$DIST/libresolve.txt" | sed 's/^/  /'
 
 cp -f "$OUT/system/bin/linker64" "$DIST/system/bin/linker64"
 cp -f "$OUT/system/bin/toybox"   "$DIST/system/bin/toybox"
+cp -f "$OUT/system/bin/sh"       "$DIST/system/bin/sh" 2>/dev/null || true
 cp -f sixiang/loader/out/mini_loader "$DIST/mini_loader" 2>/dev/null || true
 cp -f sixiang/guest/run-on-device.sh "$DIST/run-on-device.sh"
 chmod +x "$DIST/mini_loader" "$DIST/run-on-device.sh" 2>/dev/null || true
@@ -143,7 +144,7 @@ done
 
 echo
 echo "== sanity =="
-for f in system/bin/linker64 system/bin/toybox system/lib64/libc.so; do
+for f in system/bin/linker64 system/bin/toybox system/bin/sh system/lib64/libc.so; do
     if [ -e "$OUT/$f" ]; then
         printf '  %-26s %s\n' "$f" "$(file -b "$OUT/$f" | cut -c1-70)"
     else
