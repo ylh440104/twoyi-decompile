@@ -109,6 +109,10 @@ public class GuestAppActivity extends Activity {
         }
     }
 
+    private void step(String s) {
+        Log.i(TAG, "guest step: " + s);
+    }
+
     private void fail(String msg) {
         TextView tv = new TextView(this);
         tv.setText(msg);
@@ -137,6 +141,7 @@ public class GuestAppActivity extends Activity {
     }
 
     private void launch() throws Exception {
+        step("package");
         PackageManager pm = getPackageManager();
         PackageInfo pi = pm.getPackageArchiveInfo(apkPath,
                 PackageManager.GET_ACTIVITIES | PackageManager.GET_META_DATA);
@@ -145,6 +150,7 @@ public class GuestAppActivity extends Activity {
         ai.sourceDir = apkPath;
         ai.publicSourceDir = apkPath;
         packageName = pi.packageName;
+        step("package ok " + packageName);
 
         String className = activityName;
         if (className == null) {
@@ -169,24 +175,29 @@ public class GuestAppActivity extends Activity {
 
         DexClassLoader loader = new DexClassLoader(apkPath,
                 getCodeCacheDir().getAbsolutePath(), null, getClassLoader());
+        step("classloader");
 
         AssetManager am = AssetManager.class.newInstance();
         Method addAssetPath = AssetManager.class.getMethod("addAssetPath", String.class);
         addAssetPath.invoke(am, apkPath);
         Resources res = new Resources(am, getResources().getDisplayMetrics(),
                 getResources().getConfiguration());
+        step("resources");
 
         GuestContext ctx = new GuestContext(this, loader, res, ai, packageName);
         int theme = info.theme != 0 ? info.theme : ai.theme;
         if (theme != 0) ctx.setTheme(theme);
+        step("context");
 
         guestApp = makeApplication(loader, ai, ctx);
         if (guestApp != null) {
             try { guestApp.onCreate(); } catch (Throwable t) { Log.w(TAG, "app onCreate", t); }
         }
+        step("application");
 
         Class<?> cls = loader.loadClass(className);
         guest = (Activity) cls.newInstance();
+        step("activity " + className);
 
         IBinder token = activityToken();
         Intent guestIntent = new Intent();
@@ -204,6 +215,7 @@ public class GuestAppActivity extends Activity {
         setField(guest, "mToken", token);
         setField(guest, "mWindowManager", getWindowManager());
         setField(guest, "mParent", null);
+        step("fields");
 
         Class<?> phoneWindow = Class.forName("com.android.internal.policy.PhoneWindow");
         guestWindow = (Window) phoneWindow.getConstructor(Context.class).newInstance(ctx);
@@ -218,8 +230,10 @@ public class GuestAppActivity extends Activity {
         guestWindow.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT);
         setField(guest, "mWindow", guestWindow);
+        step("window");
 
         call(guest, "onCreate", new Class[]{Bundle.class}, new Object[]{null});
+        step("guest onCreate");
         call(guest, "onStart", new Class[0]);
         call(guest, "onResume", new Class[0]);
         guestResumed = true;
@@ -230,6 +244,7 @@ public class GuestAppActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(decor, 0);
+        step("decor added");
         Log.i(TAG, "guest started: " + packageName + "/" + className);
     }
 
@@ -275,7 +290,7 @@ public class GuestAppActivity extends Activity {
         }
     }
 
-    private static void setField(Object target, String name, Object value) throws Exception {
+    private static void setField(Object target, String name, Object value) {
         Class<?> c = target.getClass();
         while (c != null) {
             try {
@@ -285,9 +300,12 @@ public class GuestAppActivity extends Activity {
                 return;
             } catch (NoSuchFieldException e) {
                 c = c.getSuperclass();
+            } catch (Throwable t) {
+                Log.w(TAG, "setField " + name, t);
+                return;
             }
         }
-        throw new NoSuchFieldException(name);
+        Log.w(TAG, "no field " + name + " on " + target.getClass().getName());
     }
 
     private void closeGuest() {
