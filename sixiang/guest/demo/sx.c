@@ -514,10 +514,6 @@ static pid_t svc_start(struct svc *s, const char *linker)
 
 static int cmd_init(void)
 {
-    {   /* boot state machine, step 1: booting */
-        const char *r0 = env_str("SIXIANG_ROOT", ".");
-        prop_set(r0, "ro.boot.state", "booting");
-    }
     const char *root = env_str("SIXIANG_ROOT", ".");
     const char *linker = env_str("SIXIANG_LINKER", "");
     struct svc svcs[MAXSVC];
@@ -569,7 +565,7 @@ static int cmd_init(void)
         }
         fclose(f);
     }
-    {
+    if (nsvc == 0) {
         snprintf(svcs[0].name, sizeof svcs[0].name, "wms");
         snprintf(svcs[0].path, sizeof svcs[0].path, "%s/sx", root);
         snprintf(svcs[0].arg, sizeof svcs[0].arg, "wms");
@@ -578,7 +574,6 @@ static int cmd_init(void)
     }
 
     for (int i = 0; i < nsvc; i++) svc_start(&svcs[i], linker);
-    prop_set(root, "ro.boot.state", "running");
     logf_("init", "boot complete (%d services)", nsvc);
 
     int restarts[MAXSVC];
