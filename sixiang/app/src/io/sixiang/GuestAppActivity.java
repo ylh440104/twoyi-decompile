@@ -2,6 +2,7 @@ package io.sixiang;
 
 import android.app.Activity;
 import android.app.Application;
+import android.app.Fragment;
 import android.app.Instrumentation;
 import android.content.ComponentName;
 import android.content.Context;
@@ -341,9 +342,9 @@ public class GuestAppActivity extends Activity {
                 step("mFragments null");
                 return;
             }
-            Method m = fc.getClass().getDeclaredMethod("attachHost", Activity.class);
+            Method m = fc.getClass().getDeclaredMethod("attachHost", Fragment.class);
             m.setAccessible(true);
-            m.invoke(fc, guest);
+            m.invoke(fc, new Object[]{null});
             step("fragments attached");
         } catch (Throwable t) {
             Log.w(TAG, "attachFragments", t);
