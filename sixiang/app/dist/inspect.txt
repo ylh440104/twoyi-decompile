@@ -18,16 +18,16 @@ Archive:  sixiang/app/dist/SiXiang.apk
 ---------  ---------- -----   ----
      1988  1980-01-01 00:00   AndroidManifest.xml
       560  1980-01-01 00:00   resources.arsc
-    49144  2026-11-29 01:23   classes.dex
-   892584  2026-11-29 01:23   lib/arm64-v8a/libmini_loader.so
-    17200  2026-11-29 01:23   lib/arm64-v8a/libsixiang_binder.so
-  3671043  2026-11-29 01:23   assets/guest.zip
-    56352  2026-11-29 01:23   assets/sx
-      790  2026-11-29 01:23   META-INF/SIXIANG.SF
-     2103  2026-11-29 01:23   META-INF/SIXIANG.RSA
-      663  2026-11-29 01:23   META-INF/MANIFEST.MF
+    49144  2026-11-29 01:30   classes.dex
+   892584  2026-11-29 01:30   lib/arm64-v8a/libmini_loader.so
+    17200  2026-11-29 01:30   lib/arm64-v8a/libsixiang_binder.so
+  3671043  2026-11-29 01:30   assets/guest.zip
+    56392  2026-11-29 01:30   assets/sx
+      790  2026-11-29 01:30   META-INF/SIXIANG.SF
+     2103  2026-11-29 01:30   META-INF/SIXIANG.RSA
+      663  2026-11-29 01:30   META-INF/MANIFEST.MF
 ---------                     -------
-  4692427                     10 files
+  4692467                     10 files
 
 ## certs
 Signer #1 certificate DN: CN=SiXiang, OU=sixiang, O=sixiang, L=NA, ST=NA, C=CN
