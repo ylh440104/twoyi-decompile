@@ -1,11 +1,12 @@
 # guest run report
 
-commit: cbe66e175268d38c37efbc55426ed824d17627ef
-run:    https://github.com/ylh440104/twoyi-decompile/actions/runs/46211802342
+commit: 77460917c23f5c7a57b806623c13b1f21a3a4adf
+run:    https://github.com/ylh440104/twoyi-decompile/actions/runs/46226984626
 
 ```
-total 2952
+total 3244
 -rwxr-xr-x+ 1 root 2000 2469280 Jan  1  1970 linker64
+-rwxr-xr-x+ 1 root 2000  318504 Jan  1  2009 sh
 -rwxr-xr-x+ 1 root 2000  611160 Jan  1  2009 toybox
 libs: 769
 ```
@@ -31,7 +32,7 @@ mini_loader: interp mode
            base=0x5501389000 entry=0x5501419700
 linker: Warning: failed to find generated linker configuration from "/linkerconfig/ld.config.txt"
 WARNING: linker: Warning: failed to find generated linker configuration from "/linkerconfig/ld.config.txt"
-Linux ip-10-0-140-227 7.0.0-1018-aws #19-Ubuntu SMP PREEMPT Tue Nov 10 20:30:58 UTC 2026 aarch64 Toybox
+Linux runnervm3lb7s 7.0.0-1020-azure #21-Ubuntu SMP PREEMPT Tue Oct 27 22:34:38 UTC 2026 aarch64 Toybox
 exit=0
 ```
 
