@@ -648,6 +648,12 @@ public class MainActivity extends Activity {
                 }
             }).start();
 
+            /* Ask the guest for its service table and properties as soon as the
+             * channel is up, so the system panel is populated without a click
+             * and the smoke test can assert on it. */
+            send("svcs");
+            send("props");
+
             say("guest 程序");
             int a = runToybox(new String[]{"uname", "-a"});
             if (a == 0) {

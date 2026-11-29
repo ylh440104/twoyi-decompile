@@ -245,6 +245,23 @@ if grep -q 'init: boot complete' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: no guest init boot"
 fi
+# System panel path: the guest answered  + , i.e. the app asked the
+# container about itself and got its service table and properties back.
+if grep -q '系统: ' "/logcat.txt" 2>/dev/null; then
+    log "PASS: the container reported its service table and properties"
+    ok=1
+else
+    log "FAIL: the system panel never got data"
+fi
+
+# System panel path: the app asks the container about itself at boot, so the
+# guest's service table and property list must come back.
+if grep -q '系统: ' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: the container reported its service table and properties"
+    ok=$((ok + 1))
+else
+    log "FAIL: the system panel never got data"
+fi
 # Shell path: the second supervised service is a real `toybox sh`, and the app
 # reached it over the abstract socket "<wm>-sh". A sleeper could not answer.
 if grep -q '容器 shell: 已接入' "$OUT/logcat.txt" 2>/dev/null; then
@@ -296,5 +313,5 @@ else
 fi
 # The number below is the number of checks above: every PASS adds one, so a
 # single FAIL makes the count disagree and the step go red.
-[ "$ok" = "10" ] && exit 0
+[ "$ok" = "11" ] && exit 0
 exit 1
