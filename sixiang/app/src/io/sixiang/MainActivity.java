@@ -113,12 +113,6 @@ public class MainActivity extends Activity {
     private OutputStream shIn;
     private volatile boolean shUp;
     private volatile boolean shellRun;
-    /* 启动状态机（推导式）：guest 的 hello 表示通道建立、frame 表示画面开始流动。
-     * 不插入任何新日志/时序，避免影响触摸路径。 */
-    private volatile String bootState = "未就绪";
-    /* 启动状态机：容器这一段是真实可跑的，就让它真的走 booting → running；
-     * AOSP 系统栈那一段另记（缺 root/SELinux/镜像），两者不混为一谈。 */
-    private volatile String bootState = "未就绪";
 
     /* The "system" panel: the guest's live service table, asked for over the ctl
      * socket (`svcs` -> `svc <n>` / `svcitem <name> <pid>` / `svcend`). */
@@ -579,7 +573,6 @@ public class MainActivity extends Activity {
      * (from sx sm) and the properties its init set from init.rc. */
     private void showSys() {
         final StringBuilder sb = new StringBuilder();
-        sb.append("启动状态：").append(bootState).append("（AOSP 栈：未引导）\n");
         sb.append("容器服务 ").append(svcCount).append(" 个\n");
         if (svcBuf != null) sb.append(svcBuf);
         sb.append("容器属性 ").append(propCount).append(" 条\n");
@@ -686,8 +679,6 @@ public class MainActivity extends Activity {
             });
 
             say("SiXiang container v0.4  " + fbW + "x" + fbH + " @" + fps + "fps dpi" + dpi);
-            bootState = "引导中";
-            say("启动状态：引导中（容器）");
             sayBoth("device", Build.MANUFACTURER + " " + Build.MODEL + " / API " + Build.VERSION.SDK_INT);
 
             guestDir = new File(getFilesDir(), "guest");
@@ -724,8 +715,6 @@ public class MainActivity extends Activity {
                     attachShell();
                 }
             }).start();
-            bootState = "运行中（容器）";
-            say("启动状态：运行中（容器）；AOSP 系统栈：未引导（缺 root/SELinux/镜像）");
 
             /* Ask the guest for its service table and properties as soon as the
              * channel is up, so the system panel is populated without a click
@@ -893,7 +882,6 @@ public class MainActivity extends Activity {
                 streaming = ready >= slotCount;
                 say("  ctl: guest 已挂上 slot " + slot + "（" + ready + "/" + slotCount + "）");
             } else if (line.startsWith("frame ")) {
-                if (!"运行中".equals(bootState)) bootState = "运行中";
                 int slot = Integer.parseInt(line.substring(6).trim());
                 blit(slot);
                 send("rel " + slot);
