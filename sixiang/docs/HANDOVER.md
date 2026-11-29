@@ -26,7 +26,8 @@
 >   `sx-arm64`/`sx-build.log`，不 stage `sixiang-guest.zip`。
 >
 > 验证：`sixiang-ui` run `46226590782`（11/11 PASS，shell 稳定）；`sixiang-guest` run
-> `46227168581`；`sixiang-apk` run `46227577349`。当前 `main = 67553392`，APK 4,301,595 B，
+> `46227168581`；`sixiang-apk` run `46227577349`。本轮验证的代码/APK 提交为 `67553392`
+> （之后只有 docs 提交），APK 4,301,595 B，
 > sha256 `8ccdb59aa5dacff6b66edd330d7899fa2e48791811684a138a1d924844f9775e`，
 > `assets/guest.zip` 含 `system/bin/sh`。
 >
