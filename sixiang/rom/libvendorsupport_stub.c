@@ -391,11 +391,16 @@ static int si_is_trim(char c)
 }
 
 /* android::base::Trim(string_view) -> std::string. Real. */
-void si_trim_sv(const char *p, unsigned long n)
+void si_trim_sv(const void *view)
     EXPORT("_ZN7android4base4TrimINSt3__117basic_string_viewIcNS2_11char_traitsIcEEEEEENS2_12basic_stringIcS5_NS2_9allocatorIcEEEEOT_");
-void si_trim_sv(const char *p, unsigned long n)
+void si_trim_sv(const void *view)
 {
     void *sret = si_sret();
+    /* The mangled name ends in OT_, i.e. the argument is an *rvalue reference*:
+     * x0 points at the string_view, it is not the view split across x0/x1. */
+    const char *p = *(const char *const *)view;
+    unsigned long n = *(const unsigned long *)((const char *)view + 8);
+    if (p == NULL) n = 0;
     unsigned long b = 0;
     unsigned long e = n;
     while (b < e && si_is_trim(p[b])) b++;
