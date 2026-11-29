@@ -569,9 +569,6 @@ static int cmd_init(void)
         }
         fclose(f);
     }
-    if (nsvc == 0) {
-        prop_set(root, "ro.boot.state", "running");
-    }
     {
         snprintf(svcs[0].name, sizeof svcs[0].name, "wms");
         snprintf(svcs[0].path, sizeof svcs[0].path, "%s/sx", root);
@@ -581,6 +578,7 @@ static int cmd_init(void)
     }
 
     for (int i = 0; i < nsvc; i++) svc_start(&svcs[i], linker);
+    prop_set(root, "ro.boot.state", "running");
     logf_("init", "boot complete (%d services)", nsvc);
 
     int restarts[MAXSVC];
