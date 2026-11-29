@@ -445,6 +445,7 @@ void si_trim_str(const void *str)
     EXPORT("_ZN7android4base4TrimIRKNSt3__112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEEES8_OT_");
 void si_trim_str(const void *str)
 {
+    si_capture_args();
     si_t("trim_str", __builtin_return_address(0));
     void *sret = si_sret();
     const char *p = *(const char *const *)str;
