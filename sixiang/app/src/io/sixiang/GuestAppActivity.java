@@ -231,6 +231,7 @@ public class GuestAppActivity extends Activity {
                 WindowManager.LayoutParams.MATCH_PARENT);
         setField(guest, "mWindow", guestWindow);
         step("window");
+        attachFragments();
 
         call(guest, "onCreate", new Class[]{Bundle.class}, new Object[]{null});
         step("guest onCreate");
@@ -316,6 +317,37 @@ public class GuestAppActivity extends Activity {
         guestResumed = false;
         guest = null;
         guestWindow = null;
+    }
+
+    private void attachFragments() {
+        try {
+            Field f = null;
+            Class<?> c = Activity.class;
+            while (c != null) {
+                try {
+                    f = c.getDeclaredField("mFragments");
+                    break;
+                } catch (NoSuchFieldException e) {
+                    c = c.getSuperclass();
+                }
+            }
+            if (f == null) {
+                step("no mFragments");
+                return;
+            }
+            f.setAccessible(true);
+            Object fc = f.get(guest);
+            if (fc == null) {
+                step("mFragments null");
+                return;
+            }
+            Method m = fc.getClass().getDeclaredMethod("attachHost", Activity.class);
+            m.setAccessible(true);
+            m.invoke(fc, guest);
+            step("fragments attached");
+        } catch (Throwable t) {
+            Log.w(TAG, "attachFragments", t);
+        }
     }
 
     private static void call(Object target, String name, Class<?>[] types, Object... args)
