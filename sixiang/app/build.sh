@@ -84,6 +84,29 @@ ls "$WORK/flat"
 ls -l "$WORK/base.apk" || exit 1
 
 echo
+echo "== sample guest APK (runs in GuestAppActivity) =="
+GUEST=$WORK/guestapk
+mkdir -p "$GUEST/classes"
+"$BT/aapt2" link -I "$JAR" \
+    --manifest sixiang/guestapp/AndroidManifest.xml \
+    --min-sdk-version 26 --target-sdk-version 28 \
+    -o "$GUEST/base.apk" || exit 1
+# shellcheck disable=SC2046
+javac -source 8 -target 8 -nowarn -Xlint:-options -classpath "$JAR" \
+      -d "$GUEST/classes" \
+      $(find sixiang/guestapp/src -name '*.java') || exit 1
+# shellcheck disable=SC2046
+"$BT/d8" --lib "$JAR" --min-api 26 --output "$GUEST" \
+    $(find "$GUEST/classes" -name '*.class') || exit 1
+cp "$GUEST/base.apk" "$GUEST/unsigned.apk" || exit 1
+(cd "$GUEST" && zip -q unsigned.apk classes.dex) || exit 1
+"$BT/zipalign" -f 4 "$GUEST/unsigned.apk" "$GUEST/aligned.apk" || exit 1
+"$BT/apksigner" sign --ks "$KS" --ks-key-alias "$ALIAS" \
+    --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
+    --out "$WORK/stage/assets/sample.apk" "$GUEST/aligned.apk" || exit 1
+ls -l "$WORK/stage/assets/sample.apk" || exit 1
+
+echo
 echo "== stage payload =="
 cp sixiang/loader/bin/mini_loader "$WORK/stage/lib/arm64-v8a/libmini_loader.so" || exit 1
 cp "$GUEST_ZIP" "$WORK/stage/assets/guest.zip" || exit 1
@@ -145,7 +168,7 @@ unzip -l "$WORK/unsigned.apk" | tail -12
 # match, unzip then dies of SIGPIPE, and `set -o pipefail` turns the whole
 # pipeline into a failure -- which reported a present entry as missing.
 LIST=$(unzip -l "$WORK/unsigned.apk") || exit 1
-for e in lib/arm64-v8a/libmini_loader.so assets/guest.zip assets/sx classes.dex; do
+for e in lib/arm64-v8a/libmini_loader.so assets/guest.zip assets/sx assets/sample.apk classes.dex; do
     case "$LIST" in
         *" $e"*) echo "  ok: $e" ;;
         *) echo "::error::APK is missing $e"; exit 1 ;;

@@ -289,6 +289,14 @@ public class MainActivity extends Activity {
                 }
             }
         }));
+        controls.addView(btn("APK", new View.OnClickListener() {
+            public void onClick(View v) {
+                Intent i = new Intent(MainActivity.this, GuestAppActivity.class);
+                i.putExtra("apk", "sample");
+                i.putExtra("activity", "io.sixiang.sample.MainActivity");
+                startActivity(i);
+            }
+        }));
         controls.addView(btn("镜像", new View.OnClickListener() {
             public void onClick(View v) {
                 showRoms();

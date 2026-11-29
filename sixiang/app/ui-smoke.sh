@@ -199,6 +199,14 @@ if [ -f /tmp/ui.xml ]; then
 fi
 
 log ""
+log "== guest APK: load and host a real Activity in-process =="
+adb shell am start -W -n "$APP/.GuestAppActivity" \
+    --es apk sample --es activity io.sixiang.sample.MainActivity 2>&1 | tee -a "$LOG"
+sleep 4
+adb exec-out screencap -p > "$OUT/ui-guest.png" 2>/dev/null || true
+log "ui-guest.png: $(ls -l "$OUT/ui-guest.png" 2>/dev/null | awk '{print $5}') bytes"
+
+log ""
 log "== logcat (SiXiang) =="
 # Keep the whole log: a tapped 'ls /system/lib64' prints hundreds of lines, and a
 # tail of it pushes the app's own verdict lines out of the window (that is how a
@@ -316,7 +324,15 @@ if grep -q ': text=' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: typed text never reached the guest"
 fi
+# Guest APK path: DexClassLoader loads a real APK and its Activity is hosted
+# in GuestAppActivity. This is the first non-toybox program in the container.
+if grep -q 'guest started: io.sixiang.sample' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: a real APK Activity ran inside the app"
+    ok=$((ok + 1))
+else
+    log "FAIL: the guest APK Activity did not start"
+fi
 # The number below is the number of checks above: every PASS adds one, so a
 # single FAIL makes the count disagree and the step go red.
-[ "$ok" = "11" ] && exit 0
+[ "$ok" = "12" ] && exit 0
 exit 1

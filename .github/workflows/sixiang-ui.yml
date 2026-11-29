@@ -21,6 +21,7 @@ on:
       - 'sixiang/app/AndroidManifest.xml'
       - 'sixiang/app/build.sh'
       - 'sixiang/app/ui-smoke.sh'
+      - 'sixiang/guestapp/**'
       - 'sixiang/guest/demo/**'
       - 'sixiang/jni/**'
       - 'sixiang/loader/mini_loader.c'
