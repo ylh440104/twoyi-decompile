@@ -201,6 +201,18 @@ log "== logcat (SiXiang) =="
 # Keep the whole log: a tapped 'ls /system/lib64' prints hundreds of lines, and a
 # tail of it pushes the app's own verdict lines out of the window (that is how a
 # passing run got reported as failing). Grep the full file in the verdict.
+# The verdicts below read this dump, so wait until the guest has actually
+# produced its first frame and the panel data. Without this the run could decide
+# "no guest frames arrived" and then, a line later, pass "a tap inside a window
+# reached its guest process" -- two contradictory answers about the same log.
+for i in $(seq 1 40); do
+    if adb logcat -d -s SiXiang:V 2>/dev/null | grep -q '已连接 guest 画面' &&
+       adb logcat -d -s SiXiang:V 2>/dev/null | grep -q '系统: '; then
+        log "waited $((i * 5 / 10))s for guest frames + panel data"
+        break
+    fi
+    sleep 0.5
+done
 adb logcat -d -s SiXiang:V > "$OUT/logcat.txt" 2>/dev/null || true
 grep -E '\[[1-5]|pump|PASS|FAIL|已连接|图标|^== ' "$OUT/logcat.txt" | tail -50 | tee -a "$LOG"
 
