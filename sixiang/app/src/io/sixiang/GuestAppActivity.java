@@ -218,11 +218,11 @@ public class GuestAppActivity extends Activity {
                 WindowManager.LayoutParams.MATCH_PARENT);
         setField(guest, "mWindow", guestWindow);
 
-        guest.onCreate(null);
-        guest.onStart();
-        guest.onResume();
+        call(guest, "onCreate", new Class[]{Bundle.class}, new Object[]{null});
+        call(guest, "onStart", new Class[0]);
+        call(guest, "onResume", new Class[0]);
         guestResumed = true;
-        try { guest.onPostResume(); } catch (Throwable t) { Log.w(TAG, "onPostResume", t); }
+        try { call(guest, "onPostResume", new Class[0]); } catch (Throwable t) { Log.w(TAG, "onPostResume", t); }
 
         View decor = guestWindow.getDecorView();
         decor.setLayoutParams(new FrameLayout.LayoutParams(
@@ -291,12 +291,29 @@ public class GuestAppActivity extends Activity {
 
     private void closeGuest() {
         if (guest == null) return;
-        try { if (guestResumed) guest.onPause(); } catch (Throwable ignored) {}
-        try { if (guestResumed) guest.onStop(); } catch (Throwable ignored) {}
-        try { guest.onDestroy(); } catch (Throwable ignored) {}
+        try { if (guestResumed) call(guest, "onPause", new Class[0]); } catch (Throwable ignored) {}
+        try { if (guestResumed) call(guest, "onStop", new Class[0]); } catch (Throwable ignored) {}
+        try { call(guest, "onDestroy", new Class[0]); } catch (Throwable ignored) {}
         guestResumed = false;
         guest = null;
         guestWindow = null;
+    }
+
+    private static void call(Object target, String name, Class<?>[] types, Object... args)
+            throws Exception {
+        Method m = null;
+        Class<?> c = target.getClass();
+        while (c != null) {
+            try {
+                m = c.getDeclaredMethod(name, types);
+                break;
+            } catch (NoSuchMethodException e) {
+                c = c.getSuperclass();
+            }
+        }
+        if (m == null) throw new NoSuchMethodException(name);
+        m.setAccessible(true);
+        m.invoke(target, args);
     }
 
     @Override
