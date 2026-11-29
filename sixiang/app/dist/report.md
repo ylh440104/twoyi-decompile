@@ -1,19 +1,19 @@
 # SiXiang.apk
 
-commit: `06535d7f9532851e6c33b2630accb3329c833a08`
+commit: `94e31bcebfb65dec6149f0ba8123a576f52443aa`
 
-run: https://github.com/ylh440104/twoyi-decompile/actions/runs/46227577349
+run: https://github.com/ylh440104/twoyi-decompile/actions/runs/46228892202
 
 ## dist
 ```
-total 4464
--rw-r--r-- 1 runner runner 4301595 Nov 29 05:05 SiXiang.apk
--rw-r--r-- 1 runner runner    4674 Nov 29 05:05 build.log
--rw-r--r-- 1 runner runner    1648 Nov 29 05:05 inspect.txt
--rw-r--r-- 1 runner runner     155 Nov 29 05:05 report.md
--rw-r--r-- 1 runner runner   10036 Nov 29 05:05 ui-log.txt
--rw-r--r-- 1 runner runner  232870 Nov 29 05:05 ui.png
--rw-r--r-- 1 runner runner    1008 Nov 29 05:05 ui.txt
+total 4460
+-rw-r--r-- 1 runner runner 4301595 Nov 29 05:22 SiXiang.apk
+-rw-r--r-- 1 runner runner    2262 Nov 29 05:23 build.log
+-rw-r--r-- 1 runner runner    1648 Nov 29 05:23 inspect.txt
+-rw-r--r-- 1 runner runner     155 Nov 29 05:23 report.md
+-rw-r--r-- 1 runner runner   10036 Nov 29 05:22 ui-log.txt
+-rw-r--r-- 1 runner runner  232870 Nov 29 05:22 ui.png
+-rw-r--r-- 1 runner runner    1008 Nov 29 05:22 ui.txt
 ```
 ## sha256
 ```
@@ -21,64 +21,46 @@ total 4464
 ```
 ## build.log tail
 ```
-  /tmp/tmp.0kd97SDcxk/classes/io/sixiang/BinderBridge.class
-  /tmp/tmp.0kd97SDcxk/classes/io/sixiang/MainActivity$18.class
-  /tmp/tmp.0kd97SDcxk/classes/io/sixiang/MainActivity$11.class
-  /tmp/tmp.0kd97SDcxk/classes/io/sixiang/MainActivity$FrameView$1.class
-  /tmp/tmp.0kd97SDcxk/classes/io/sixiang/MainActivity$FrameView.class
-  /tmp/tmp.0kd97SDcxk/classes/io/sixiang/MainActivity$10.class
-  /tmp/tmp.0kd97SDcxk/classes/io/sixiang/MainActivity$15.class
-  /tmp/tmp.0kd97SDcxk/classes/io/sixiang/MainActivity$4.class
-  /tmp/tmp.0kd97SDcxk/classes/io/sixiang/MainActivity$14.class
-  /tmp/tmp.0kd97SDcxk/classes/io/sixiang/MainActivity$20.class
-  /tmp/tmp.0kd97SDcxk/classes/io/sixiang/MainActivity$9.class
+build-tools: /home/runner/android-sdk/build-tools/33.0.2
+platform   : /home/runner/android-sdk/platforms/android-33
+javac      : javac 17.0.21.1
+work: /tmp/tmp.rsdgxR6GJV
 
-== d8 (dex) ==
--rw-r--r-- 1 runner runner 50148 Nov 29 05:05 /tmp/tmp.0kd97SDcxk/classes.dex
-
-== aapt2 ==
-values_strings.arsc.flat
--rw-r--r-- 1 runner runner 1571 Nov 29 05:05 /tmp/tmp.0kd97SDcxk/base.apk
-
-== stage payload ==
-/tmp/tmp.0kd97SDcxk/stage/assets:
-total 3796
--rw-r--r-- 1 runner runner 3828868 Nov 29 05:05 guest.zip
--rwxr-xr-x 1 runner runner   56720 Nov 29 05:05 sx
-
-/tmp/tmp.0kd97SDcxk/stage/lib/arm64-v8a:
-total 872
--rwxr-xr-x 1 runner runner 892584 Nov 29 05:05 libmini_loader.so
-  ndk sysroot: /usr/local/lib/android/sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include
-  binder headers: binder_ibinder.h binder_ibinder_jni.h binder_parcel.h binder_parcel_jni.h binder_status.h 
-  jni: lib/arm64-v8a/libsixiang_binder.so (17200 B)
-
-== assemble ==
-     2040  1980-01-01 00:00   AndroidManifest.xml
-      560  1980-01-01 00:00   resources.arsc
-    50148  2026-11-29 05:05   classes.dex
-        0  2026-11-29 05:05   lib/
-        0  2026-11-29 05:05   lib/arm64-v8a/
-   892584  2026-11-29 05:05   lib/arm64-v8a/libmini_loader.so
-    17200  2026-11-29 05:05   lib/arm64-v8a/libsixiang_binder.so
-        0  2026-11-29 05:05   assets/
-  3828868  2026-11-29 05:05   assets/guest.zip
-    56720  2026-11-29 05:05   assets/sx
----------                     -------
-  4848120                     10 files
-  ok: lib/arm64-v8a/libmini_loader.so
-  ok: assets/guest.zip
-  ok: assets/sx
-  ok: classes.dex
-
-== align + sign ==
-Signer #1 certificate DN: CN=SiXiang, OU=sixiang, O=sixiang, L=NA, ST=NA, C=CN
-Signer #1 certificate SHA-256 digest: 26125d4761c9bc9e1143d90bcf1fd51b398a9cecff82b0d8d30fd3ddc6bdf792
-Signer #1 certificate SHA-1 digest: 6d465928339b2db0c2b403794bca95506a721c77
-Signer #1 certificate MD5 digest: ef6fc5e26ec56205a07f38564189ae7a
-signer sha256: 26125d4761c9bc9e1143d90bcf1fd51b398a9cecff82b0d8d30fd3ddc6bdf792
--rw-r--r-- 1 runner runner 4.2M Nov 29 05:05 sixiang/app/dist/SiXiang.apk
-
-sha256: 8ccdb59aa5dacff6b66edd330d7899fa2e48791811684a138a1d924844f9775e
-DONE
+== javac ==
+sixiang/app/src/io/sixiang/GuestAppActivity.java:221: error: method onCreate in class Activity cannot be applied to given types;
+        guest.onCreate(null);
+             ^
+  required: Bundle
+  found:    <null>
+  reason: onCreate(Bundle) has protected access in Activity
+sixiang/app/src/io/sixiang/GuestAppActivity.java:222: error: onStart() has protected access in Activity
+        guest.onStart();
+             ^
+sixiang/app/src/io/sixiang/GuestAppActivity.java:223: error: onResume() has protected access in Activity
+        guest.onResume();
+             ^
+sixiang/app/src/io/sixiang/GuestAppActivity.java:225: error: onPostResume() has protected access in Activity
+        try { guest.onPostResume(); } catch (Throwable t) { Log.w(TAG, "onPostResume", t); }
+                   ^
+sixiang/app/src/io/sixiang/GuestAppActivity.java:294: error: onPause() has protected access in Activity
+        try { if (guestResumed) guest.onPause(); } catch (Throwable ignored) {}
+                                     ^
+sixiang/app/src/io/sixiang/GuestAppActivity.java:295: error: onStop() has protected access in Activity
+        try { if (guestResumed) guest.onStop(); } catch (Throwable ignored) {}
+                                     ^
+sixiang/app/src/io/sixiang/GuestAppActivity.java:296: error: onDestroy() has protected access in Activity
+        try { guest.onDestroy(); } catch (Throwable ignored) {}
+                   ^
+sixiang/app/src/io/sixiang/MainActivity.java:294: error: cannot find symbol
+                Intent i = new Intent(MainActivity.this, GuestAppActivity.class);
+                ^
+  symbol: class Intent
+sixiang/app/src/io/sixiang/MainActivity.java:294: error: cannot find symbol
+                Intent i = new Intent(MainActivity.this, GuestAppActivity.class);
+                               ^
+  symbol: class Intent
+Note: sixiang/app/src/io/sixiang/GuestAppActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
+9 errors
 ```
