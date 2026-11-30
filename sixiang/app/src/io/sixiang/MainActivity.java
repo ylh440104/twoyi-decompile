@@ -14,6 +14,7 @@ import android.graphics.Typeface;
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
 import android.net.LocalSocketAddress;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -64,6 +65,7 @@ import java.util.zip.ZipInputStream;
 public class MainActivity extends Activity {
 
     private static final String CTL = "sixiang-fb";
+    private static final int REQ_APK = 1001;
 
     private static final int[][] RES = {{320, 568}, {360, 640}, {480, 854}};
     private static final int[] FPSS = {15, 20, 30};
@@ -293,9 +295,9 @@ public class MainActivity extends Activity {
                 }
             }
         }));
-        controls.addView(btn("APK", new View.OnClickListener() {
+        controls.addView(btn("应用", new View.OnClickListener() {
             public void onClick(View v) {
-                openGuestApp("sample", "io.sixiang.sample.MainActivity");
+                showGuestApps();
             }
         }));
         controls.addView(btn("镜像", new View.OnClickListener() {
@@ -381,7 +383,109 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-private void openGuestApp(String apk, String activity) {
+private void showGuestApps() {
+        final java.util.List<GuestApps.App> apps = GuestApps.scan(this);
+        final AlertDialog[] holder = new AlertDialog[1];
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (8 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad, pad, pad);
+
+        if (apps.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("还没有安装容器应用");
+            empty.setTextSize(11);
+            empty.setTextColor(0xFF8A9AA6);
+            box.addView(empty);
+        }
+
+        for (final GuestApps.App a : apps) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView tv = new TextView(this);
+            tv.setText(a.label + "\n" + a.pkg);
+            tv.setTextSize(11);
+            tv.setTextColor(0xFFC8F0D0);
+            tv.setPadding(0, pad, pad, pad);
+            row.addView(tv, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            Button run = new Button(this);
+            run.setText("运行");
+            run.setTextSize(10);
+            run.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (holder[0] != null) holder[0].dismiss();
+                    openGuestApp(a.file.getAbsolutePath(), a.activity);
+                }
+            });
+            row.addView(run);
+
+            Button del = new Button(this);
+            del.setText("删");
+            del.setTextSize(10);
+            del.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    //noinspection ResultOfMethodCallIgnored
+                    a.file.delete();
+                    if (holder[0] != null) holder[0].dismiss();
+                    showGuestApps();
+                }
+            });
+            row.addView(del);
+            box.addView(row);
+        }
+
+        Button install = new Button(this);
+        install.setText("安装 APK…");
+        install.setTextSize(11);
+        install.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                pickApk();
+            }
+        });
+        box.addView(install);
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        holder[0] = new AlertDialog.Builder(this)
+                .setTitle("容器应用")
+                .setView(sv)
+                .setNegativeButton("关闭", null)
+                .show();
+    }
+
+    private void pickApk() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/vnd.android.package-archive");
+        try {
+            startActivityForResult(i, REQ_APK);
+        } catch (Throwable t) {
+            say("没有文件选择器: " + t);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_APK || resultCode != RESULT_OK || data == null) return;
+        Uri uri = data.getData();
+        if (uri == null) return;
+        try {
+            GuestApps.App a = GuestApps.install(this, uri);
+            say("已安装容器应用: " + a.label);
+            showGuestApps();
+        } catch (Throwable t) {
+            say("安装 APK 失败: " + t);
+        }
+    }
+
+    private void openGuestApp(String apk, String activity) {
         if (guestRuntime != null) {
             guestRuntime.destroy();
             guestRuntime = null;
@@ -389,24 +493,42 @@ private void openGuestApp(String apk, String activity) {
         appLayer.removeAllViews();
         appLayer.setVisibility(View.VISIBLE);
 
+        float d = getResources().getDisplayMetrics().density;
+        int barH = (int) (36 * d);
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(0xFF101820);
+        bar.setPadding((int) (8 * d), 0, (int) (8 * d), 0);
+
+        TextView appTitle = new TextView(this);
+        appTitle.setText("SiXiang · 容器");
+        appTitle.setTextColor(0xFF7FD1FF);
+        appTitle.setTextSize(11);
+        bar.addView(appTitle, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
         Button back = new Button(this);
         back.setText("← 容器");
-        back.setTextSize(11);
+        back.setTextSize(10);
         back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 closeGuestApp();
             }
         });
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.END);
-        lp.topMargin = 8;
-        lp.rightMargin = 8;
-        appLayer.addView(back, lp);
+        bar.addView(back);
+        appLayer.addView(bar, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, barH));
+
+        FrameLayout content = new FrameLayout(this);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        clp.topMargin = barH;
+        appLayer.addView(content, clp);
 
         try {
-            guestRuntime = GuestAppRuntime.start(this, appLayer, apk, activity);
+            guestRuntime = GuestAppRuntime.start(this, content, apk, activity);
             say("guest app: " + apk + " / " + activity);
         } catch (Throwable t) {
             say("guest app 失败: " + t);
@@ -415,7 +537,7 @@ private void openGuestApp(String apk, String activity) {
             tv.setTextSize(11);
             tv.setTextColor(0xFFFF8080);
             tv.setPadding(16, 60, 16, 16);
-            appLayer.addView(tv);
+            content.addView(tv);
         }
     }
 
