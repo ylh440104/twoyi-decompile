@@ -1,103 +1,108 @@
 build-tools: /home/runner/android-sdk/build-tools/33.0.2
 platform   : /home/runner/android-sdk/platforms/android-33
 javac      : javac 17.0.21.1
-work: /tmp/tmp.xzpirxcfjx
+work: /tmp/tmp.HHvLF7C8wQ
 
 == javac ==
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$30.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$26.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$16.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$17.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$33.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$19.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$13.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$10$1.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$7.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$21.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/GuestApps.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$25.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$6.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$33$1.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$12.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$24.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/GuestAppRuntime$GuestContext.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$21$1.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/GuestAppActivity$1.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$23.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$30$1.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$5.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$TapListener.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$2$1.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$2.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$22.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$1.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$28.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$3.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$27.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$8.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/GuestAppActivity$GuestContext.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$29.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/BinderBridge.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$18.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$11.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$FrameView$1.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$32.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$FrameView.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$10.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$23$1.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/GuestApps$1.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/GuestAppRuntime.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$15.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/GuestApps$App.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$31.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$4.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$14.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$20.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/MainActivity$9.class
-  /tmp/tmp.xzpirxcfjx/classes/io/sixiang/GuestAppActivity.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$30.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/AppsActivity$4.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$26.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/AppsActivity$3.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/AppsActivity$2.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$16.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$17.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$33.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$19.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$13.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$10$1.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$7.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$21.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/GuestApps.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$25.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$6.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$33$1.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$12.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$24.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/GuestAppRuntime$GuestContext.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$21$1.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/GuestAppActivity$1.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$23.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$30$1.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$5.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$TapListener.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$2$1.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$2.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$22.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$1.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$28.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$3.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$27.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$8.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/AppsActivity$1.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/GuestAppActivity$GuestContext.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$29.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/BinderBridge.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/AppsActivity.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$18.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$11.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$FrameView$1.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$32.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$FrameView.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$10.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$23$1.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/GuestApps$1.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/GuestAppRuntime.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$15.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/GuestApps$App.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$31.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$4.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$14.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$20.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/MainActivity$9.class
+  /tmp/tmp.HHvLF7C8wQ/classes/io/sixiang/GuestAppActivity.class
 
 == d8 (dex) ==
--rw-r--r-- 1 runner runner 74664 Nov 30 23:40 /tmp/tmp.xzpirxcfjx/classes.dex
+-rw-r--r-- 1 runner runner 77468 Nov 30 23:49 /tmp/tmp.HHvLF7C8wQ/classes.dex
 
 == aapt2 ==
 values_strings.arsc.flat
--rw-r--r-- 1 runner runner 1611 Nov 30 23:40 /tmp/tmp.xzpirxcfjx/base.apk
+-rw-r--r-- 1 runner runner 1635 Nov 30 23:49 /tmp/tmp.HHvLF7C8wQ/base.apk
 
 == sample guest APK (runs in GuestAppActivity) ==
 Note: sixiang/guestapp/src/io/sixiang/sample/MainActivity.java uses or overrides a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
--rw-r--r-- 1 runner runner 16809 Nov 30 23:40 /tmp/tmp.xzpirxcfjx/stage/assets/sample.apk
+-rw-r--r-- 1 runner runner 16809 Nov 30 23:49 /tmp/tmp.HHvLF7C8wQ/stage/assets/sample.apk
 
 == stage payload ==
-/tmp/tmp.xzpirxcfjx/stage/assets:
+/tmp/tmp.HHvLF7C8wQ/stage/assets:
 total 3816
--rw-r--r-- 1 runner runner 3828868 Nov 30 23:40 guest.zip
--rw-r--r-- 1 runner runner   16809 Nov 30 23:40 sample.apk
--rwxr-xr-x 1 runner runner   56720 Nov 30 23:40 sx
+-rw-r--r-- 1 runner runner 3828868 Nov 30 23:49 guest.zip
+-rw-r--r-- 1 runner runner   16809 Nov 30 23:49 sample.apk
+-rwxr-xr-x 1 runner runner   56720 Nov 30 23:49 sx
 
-/tmp/tmp.xzpirxcfjx/stage/lib/arm64-v8a:
+/tmp/tmp.HHvLF7C8wQ/stage/lib/arm64-v8a:
 total 872
--rwxr-xr-x 1 runner runner 892584 Nov 30 23:40 libmini_loader.so
+-rwxr-xr-x 1 runner runner 892584 Nov 30 23:49 libmini_loader.so
   ndk sysroot: /usr/local/lib/android/sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include
   binder headers: binder_ibinder.h binder_ibinder_jni.h binder_parcel.h binder_parcel_jni.h binder_status.h 
   jni: lib/arm64-v8a/libsixiang_binder.so (17200 B)
 
 == assemble ==
       560  1980-01-01 00:00   resources.arsc
-    74664  2026-11-30 23:40   classes.dex
-        0  2026-11-30 23:40   lib/
-        0  2026-11-30 23:40   lib/arm64-v8a/
-   892584  2026-11-30 23:40   lib/arm64-v8a/libmini_loader.so
-    17200  2026-11-30 23:40   lib/arm64-v8a/libsixiang_binder.so
-        0  2026-11-30 23:40   assets/
-  3828868  2026-11-30 23:40   assets/guest.zip
-    16809  2026-11-30 23:40   assets/sample.apk
-    56720  2026-11-30 23:40   assets/sx
+    77468  2026-11-30 23:49   classes.dex
+        0  2026-11-30 23:49   lib/
+        0  2026-11-30 23:49   lib/arm64-v8a/
+   892584  2026-11-30 23:49   lib/arm64-v8a/libmini_loader.so
+    17200  2026-11-30 23:49   lib/arm64-v8a/libsixiang_binder.so
+        0  2026-11-30 23:49   assets/
+  3828868  2026-11-30 23:49   assets/guest.zip
+    16809  2026-11-30 23:49   assets/sample.apk
+    56720  2026-11-30 23:49   assets/sx
 ---------                     -------
-  4889609                     11 files
+  4892565                     11 files
   ok: lib/arm64-v8a/libmini_loader.so
   ok: assets/guest.zip
   ok: assets/sx
@@ -110,7 +115,7 @@ Signer #1 certificate SHA-256 digest: 26125d4761c9bc9e1143d90bcf1fd51b398a9cecff
 Signer #1 certificate SHA-1 digest: 6d465928339b2db0c2b403794bca95506a721c77
 Signer #1 certificate MD5 digest: ef6fc5e26ec56205a07f38564189ae7a
 signer sha256: 26125d4761c9bc9e1143d90bcf1fd51b398a9cecff82b0d8d30fd3ddc6bdf792
--rw-r--r-- 1 runner runner 4.2M Nov 30 23:40 sixiang/app/dist/SiXiang.apk
+-rw-r--r-- 1 runner runner 4.2M Nov 30 23:49 sixiang/app/dist/SiXiang.apk
 
-sha256: 8bc6de487cf18fa9199f5d6c93ddb5833ecc3fab4a3bcd2e0e35a85d9e0c1dba
+sha256: 1c07c2098b686d57d54934e89a93ac43afe2a29f80e25531d776d8ec7f559af3
 DONE
