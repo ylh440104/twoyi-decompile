@@ -375,6 +375,7 @@ public class MainActivity extends Activity {
 
         String startApk = getIntent().getStringExtra("sixiang.apk");
         if (startApk != null) openGuestApp(startApk, "io.sixiang.sample.MainActivity");
+        if (getIntent().getBooleanExtra("sixiang.apps", false)) showGuestApps();
 
         new Thread(new Runnable() {
             public void run() {
@@ -385,6 +386,7 @@ public class MainActivity extends Activity {
 
 private void showGuestApps() {
         final java.util.List<GuestApps.App> apps = GuestApps.scan(this);
+        say("应用列表: " + apps.size() + " 个");
         final AlertDialog[] holder = new AlertDialog[1];
 
         LinearLayout box = new LinearLayout(this);
@@ -671,6 +673,7 @@ private void showGuestApps() {
         android.util.Log.i("SiXiang", "onNewIntent " + Integer.toHexString(hashCode()));
         String apk = intent.getStringExtra("sixiang.apk");
         if (apk != null) openGuestApp(apk, "io.sixiang.sample.MainActivity");
+        if (intent.getBooleanExtra("sixiang.apps", false)) showGuestApps();
     }
 
     private final Runnable statusTick = new Runnable() {

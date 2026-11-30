@@ -212,6 +212,11 @@ log "$ adb shell dumpsys activity activities | grep -A3 io.sixiang"
 adb shell dumpsys activity activities 2>/dev/null | grep -A3 'io.sixiang' | head -20 | tee -a "$LOG"
 
 log ""
+log "== guest APK manager =="
+adb shell am start -W -n "$APP/.MainActivity" --es sixiang.apps true 2>&1 | tee -a "$LOG"
+sleep 2
+
+log ""
 log "== logcat (SiXiang) =="
 # Keep the whole log: a tapped 'ls /system/lib64' prints hundreds of lines, and a
 # tail of it pushes the app's own verdict lines out of the window (that is how a
@@ -337,7 +342,14 @@ if grep -q 'guest started: io.sixiang.sample' "$OUT/logcat.txt" 2>/dev/null; the
 else
     log "FAIL: the guest APK Activity did not start"
 fi
+# Manager path: scan finds the preloaded sample APK and its label/package.
+if grep -q '应用列表: [1-9]' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: the guest APK manager found an installed app"
+    ok=$((ok + 1))
+else
+    log "FAIL: the guest APK manager saw no apps"
+fi
 # The number below is the number of checks above: every PASS adds one, so a
 # single FAIL makes the count disagree and the step go red.
-[ "$ok" = "12" ] && exit 0
+[ "$ok" = "13" ] && exit 0
 exit 1
