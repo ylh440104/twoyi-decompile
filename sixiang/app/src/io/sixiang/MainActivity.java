@@ -297,7 +297,7 @@ public class MainActivity extends Activity {
         }));
         controls.addView(btn("应用", new View.OnClickListener() {
             public void onClick(View v) {
-                showGuestApps();
+                startActivity(new Intent(MainActivity.this, AppsActivity.class));
             }
         }));
         controls.addView(btn("镜像", new View.OnClickListener() {

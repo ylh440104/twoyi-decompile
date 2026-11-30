@@ -213,8 +213,10 @@ adb shell dumpsys activity activities 2>/dev/null | grep -A3 'io.sixiang' | head
 
 log ""
 log "== guest APK manager =="
-adb shell am start -W -n "$APP/.MainActivity" --es sixiang.apps true 2>&1 | tee -a "$LOG"
+adb shell am start -W -n "$APP/.AppsActivity" 2>&1 | tee -a "$LOG"
 sleep 2
+adb exec-out screencap -p > "$OUT/ui-apps.png" 2>/dev/null || true
+log "ui-apps.png: $(ls -l "$OUT/ui-apps.png" 2>/dev/null | awk '{print $5}') bytes"
 
 log ""
 log "== logcat (SiXiang) =="
