@@ -25,6 +25,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -89,6 +90,8 @@ public class MainActivity extends Activity {
     private ScrollView consoleScroll;
     private EditText input;
     private FrameView screen;
+    private FrameLayout appLayer;
+    private GuestAppRuntime guestRuntime;
     private LinearLayout recents;
     private LinearLayout tasks;
     private TextView recentsEmpty;
@@ -292,10 +295,7 @@ public class MainActivity extends Activity {
         }));
         controls.addView(btn("APK", new View.OnClickListener() {
             public void onClick(View v) {
-                Intent i = new Intent(MainActivity.this, GuestAppActivity.class);
-                i.putExtra("apk", "sample");
-                i.putExtra("activity", "io.sixiang.sample.MainActivity");
-                startActivity(i);
+                openGuestApp("sample", "io.sixiang.sample.MainActivity");
             }
         }));
         controls.addView(btn("镜像", new View.OnClickListener() {
@@ -358,14 +358,98 @@ public class MainActivity extends Activity {
         }));
         root.addView(row);
 
-        setContentView(root);
+        appLayer = new FrameLayout(this);
+        appLayer.setBackgroundColor(0xFF0A0E12);
+        appLayer.setVisibility(View.GONE);
+        FrameLayout shell = new FrameLayout(this);
+        shell.addView(root, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        shell.addView(appLayer, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(shell);
         ui.post(statusTick);
+
+        String startApk = getIntent().getStringExtra("sixiang.apk");
+        if (startApk != null) openGuestApp(startApk, "io.sixiang.sample.MainActivity");
 
         new Thread(new Runnable() {
             public void run() {
                 boot();
             }
         }).start();
+    }
+
+private void openGuestApp(String apk, String activity) {
+        if (guestRuntime != null) {
+            guestRuntime.destroy();
+            guestRuntime = null;
+        }
+        appLayer.removeAllViews();
+        appLayer.setVisibility(View.VISIBLE);
+
+        Button back = new Button(this);
+        back.setText("← 容器");
+        back.setTextSize(11);
+        back.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                closeGuestApp();
+            }
+        });
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.END);
+        lp.topMargin = 8;
+        lp.rightMargin = 8;
+        appLayer.addView(back, lp);
+
+        try {
+            guestRuntime = GuestAppRuntime.start(this, appLayer, apk, activity);
+            say("guest app: " + apk + " / " + activity);
+        } catch (Throwable t) {
+            say("guest app 失败: " + t);
+            TextView tv = new TextView(this);
+            tv.setText("guest app 失败: " + t);
+            tv.setTextSize(11);
+            tv.setTextColor(0xFFFF8080);
+            tv.setPadding(16, 60, 16, 16);
+            appLayer.addView(tv);
+        }
+    }
+
+    private void closeGuestApp() {
+        if (guestRuntime != null) {
+            guestRuntime.destroy();
+            guestRuntime = null;
+        }
+        if (appLayer != null) {
+            appLayer.removeAllViews();
+            appLayer.setVisibility(View.GONE);
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (appLayer != null && appLayer.getVisibility() == View.VISIBLE) {
+            if (guestRuntime != null && guestRuntime.back()) return;
+            closeGuestApp();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (guestRuntime != null) guestRuntime.resume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (guestRuntime != null) guestRuntime.pause();
+        super.onPause();
     }
 
         /* 两仪形态的界面：镜像管理（列出 / 校验 / 选择 / 持久化）。
@@ -445,6 +529,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        closeGuestApp();
         android.util.Log.i("SiXiang", "onDestroy " + Integer.toHexString(hashCode())
                 + " changing=" + isChangingConfigurations());
         /* A relaunch creates the new instance before the old boot thread has
@@ -460,7 +545,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         android.util.Log.i("SiXiang", "onNewIntent " + Integer.toHexString(hashCode()));
+        String apk = intent.getStringExtra("sixiang.apk");
+        if (apk != null) openGuestApp(apk, "io.sixiang.sample.MainActivity");
     }
 
     private final Runnable statusTick = new Runnable() {

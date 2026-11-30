@@ -199,9 +199,8 @@ if [ -f /tmp/ui.xml ]; then
 fi
 
 log ""
-log "== guest APK: load and host a real Activity in-process =="
-adb shell am start -W -n "$APP/.GuestAppActivity" \
-    --es apk sample --es activity io.sixiang.sample.MainActivity 2>&1 | tee -a "$LOG"
+echo "== guest APK: load and host a real Activity in-process =="
+adb shell am start -W -n "$APP/.MainActivity" --es sixiang.apk sample 2>&1 | tee -a "$LOG"
 sleep 4
 adb exec-out screencap -p > "$OUT/ui-guest.png" 2>/dev/null || true
 log "ui-guest.png: $(ls -l "$OUT/ui-guest.png" 2>/dev/null | awk '{print $5}') bytes"
