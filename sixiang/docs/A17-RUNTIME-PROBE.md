@@ -206,3 +206,21 @@ why ART's boot-classloader lookup misses it (boot image/AOT mismatch, or
 to be extracted from `system.img` (`/system/framework` was previously only AOT
 output). After ZygoteInit the next expected gaps are property writes
 (`servicemanager.ready`, `sys.boot_completed`), then SurfaceFlinger.
+
+Correction: `framework.jar` is **multidex**, and `ZygoteInit` is defined in
+**`classes5.dex`**, not `classes.dex`. Adding a separately extracted
+`/system/framework/framework-classes5.dex` to `BOOTCLASSPATH` makes
+`ZygoteInit` load; logcat then shows real zygote startup:
+
+```
+zygote64: Initializing ART runtime metrics
+zygote64: Using memfd for future sealing
+zygote64: Background verification of 135 classes from boot classpath ...
+```
+
+Zygote still dies during startup with
+`Zygote: System zygote died with fatal exception: NoClassDefFoundError:
+Class not found using the boot class loader`. Adding `classes2/3/4.dex` as
+separate boot entries did not fix it, so the missing definition is likely a
+secondary-dex class needed during Zygote preload or the system-server
+classpath (`SYSTEMSERVERCLASSPATH`). This is the current exact blocker.
