@@ -70,3 +70,14 @@ disappears instead of blocking on the driver.  The 8.1 servicemanager is a
 working context manager for 17 clients, so booting the 17 framework can use it
 while that thread issue is fixed.  Next: boot `zygote`/`system_server` with the
 shim and the 8.1 service manager.
+
+## Zygote probe
+
+`app_process64 -Xzygote ... --start-system-server` now boots ART, loads
+`libandroid_runtime`, the i18n JNI libraries and the **full boot classpath**
+(`core-oj`, `core-libart`, `okhttp`, `bouncycastle`, `apache-xml`,
+`core-icu4j`, `framework.jar`, ...), registers native methods, then fails to
+resolve `com.android.internal.os.ZygoteInit` from the boot class loader even
+though the class is in `framework.jar` (next: boot image/AOT vs classpath
+ordering). Details and the earlier blockers are in
+`../docs/A17-RUNTIME-PROBE.md`.

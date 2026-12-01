@@ -27,17 +27,25 @@ import sys
 ART_LIBS = (
     'libnativehelper.so:libnativeloader.so:libnativebridge.so:libopenjdkjvm.so:'
     'libopenjdk.so:libjavacore.so:libart.so:libartbase.so:libdexfile.so:'
-    'libprofile.so:libsigchain.so:libc++.so:libbase.so'
+    'libprofile.so:libsigchain.so:libc++.so:libbase.so:libandroid.so:libjnigraphics.so:'
+    'libz.so:libcrypto.so:libssl.so:libicuuc.so:libicui18n.so:libnativewindow.so:'
+    'libmediandk.so:libsync.so:libcutils.so:libutils.so:libbinder.so:libbinder_ndk.so:'
+    'libhardware.so:libui.so:libgui.so:libprotobuf-cpp-lite.so:libstatslog.so'
 )
+
+
+REQUIRED_LIBS = ART_LIBS.split(':')
 
 
 def shared_libs_value(lines):
     for line in lines:
         if line.startswith('namespace.default.link.system.shared_libs = '):
-            libs = line.split(' = ', 1)[1]
-            if 'libnativehelper.so' not in libs:
-                libs += ':' + ART_LIBS
-            return libs
+            libs = line.split(' = ', 1)[1].split(':')
+            have = set(libs)
+            for lib in REQUIRED_LIBS:
+                if lib not in have:
+                    libs.append(lib)
+            return ':'.join(libs)
     raise SystemExit('no default->system shared_libs list to copy')
 
 

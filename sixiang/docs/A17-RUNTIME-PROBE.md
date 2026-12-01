@@ -608,3 +608,72 @@ boot class loader`, and it comes from `preloadClasses`: with a one-class
 the EGL preload), while the full 18,784-entry list reproduces it even after
 dropping the 959 entries that do not exist in the boot classpath jars.  So one
 of the remaining entries has a reference that the boot loader cannot resolve.
+
+## 5. Zygote reaches `forkSystemServer()` (latest)
+
+With the boot classpath, namespaces and property area in place the A17 zygote
+now completes every preload step and creates a `ZygoteServer`:
+
+1. `preloadClasses()` — all 17 825 classes of `/system/etc/preloaded-classes`
+   load.  The previous `NoClassDefFoundError` was a dangling reference from
+   `android.app.SystemServiceRegistry` to
+   `android.system.virtualmachine.VirtualizationFrameworkInitializer`.  This
+   GSI ships no `com.android.virt` APEX (`/apex/com.android.virt` is empty), so
+   `sixiang/runtime/shims/virt` builds a two-class stub jar
+   (`framework-virtualization.jar`) and the jar is appended to
+   `BOOTCLASSPATH`.  A full scan of the boot classpath shows no other dangling
+   types besides compiler annotations (`aconfig`, `errorprone`).
+
+2. `preloadResources()` — needs `/system/framework/framework-res.apk`, which the
+   image keeps one level deeper (`/system/framework/framework/framework-res.apk`);
+   copy it up.
+
+3. `preloadSharedLibraries()` — every APEX namespace needs the /system sonames
+   (`libandroid.so`, `libz.so`, `libcrypto.so`, ...) in
+   `link.<ns>.shared_libs`; `fix_ld_config.py` now appends them idempotently.
+
+4. `maybePreloadGraphicsDriver()` — there is no EGL driver in the guest, so
+   `libEGL.so` aborts.  `propov.c` now serves
+   `ro.zygote.disable_gl_preload=1` and the preload is skipped.  This is a
+   temporary state: SurfaceFlinger will need a real EGL/GLES implementation.
+
+5. `ZygoteServer` needs the two listener sockets that init normally passes:
+   `sixiang/runtime/shims/zsockexec.c` closes the inherited (app) descriptors,
+   creates `/tmp/a17/s1/zygote` and `/tmp/a17/s1/usap_pool_primary`, exports
+   `ANDROID_SOCKET_*` and execs app_process.  libandroid_runtime's
+   `FileDescriptorAllowlist` only accepts `/dev/socket/<name>`, and `/dev` is
+   the host's read-only /dev, so the seven literals
+   `/dev/socket/{zygote,zygote_secondary,usap_pool_primary,usap_pool_secondary,logdw,heapprofd,webview_zygote}`
+   are rewritten in place to `/tmp/a17/s1/` (same length).
+
+6. The property area no longer needs fd 3: libc's `PROP_AREA_DIR` literal
+   `/proc/self/fd/3////` is rewritten to `/tmp/a17/propsarea/`
+   (`patch_a17_libc.py`), a symlink to `/tmp/a17/dev/__properties__`.  A
+   directory on fd 3 is rejected by the zygote's descriptor validation
+   (`Unsupported st_mode for FD 3: DIR`).
+
+### Current blocker
+
+The zygote forks the system server and the child then dies in
+`FileDescriptorTable::Create()`:
+
+```
+JNI FatalError called: (system_server) Unable to stat 6
+```
+
+`ForkCommon()` builds a table of the descriptors the child may keep and stats
+each one.  Under proot `readdir("/proc/self/fd")` also yields descriptors that
+only exist in the tracer, and `__android_log_close()` runs just before the
+table is built, so the child ends up stat'ing a closed descriptor.  Two
+attempts did not help and are documented here to avoid repeating them:
+
+* `sixiang/runtime/shims/fdshim` — filters `/proc/<pid>/fd` readdir results and
+  wraps `FileDescriptorTable::Create`; the readdir filter never sees a stale
+  entry and libandroid_runtime binds its own symbols locally, so the wrapper is
+  never called.
+* Patching the fatal branches in `FileDescriptorInfo::CreateFromFd` only moves
+  the failure to `Unsupported st_mode for FD 6` (the stat buffer stays zeroed).
+
+Next step is either an accurate `/proc/self/fd` view (a proot fix, or running
+the zygote outside proot) or patching `FileDescriptorTable::Create()` to skip
+unresolvable descriptors instead of aborting.

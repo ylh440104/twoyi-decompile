@@ -23,7 +23,7 @@ different libc fails loudly instead of being silently corrupted.
 import sys
 
 OLD_PATH = b"/dev/__properties__"
-NEW_PATH = b"/proc/self/fd/3////"
+NEW_PATH = b"/tmp/a17/propsarea/"
 
 # (offset, expected, replacement, why)
 PATCHES = [
