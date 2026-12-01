@@ -142,6 +142,9 @@ sleep 12
 # earlier run tapped toybox tiles instead of the window apps on row 0.
 log ""
 log "== tap into the guest screen (guest coordinates) =="
+# The API 33 emulator sometimes shows a launcher ANR dialog over the app while
+# the container boots; it eats every tap. The launcher is not part of the test.
+adb shell am force-stop com.google.android.apps.nexuslauncher 2>/dev/null || true
 GEOM=$(adb logcat -d -s SiXiang:V 2>/dev/null | grep -o 'view: s=[0-9.]* l=[0-9]* t=[0-9]*' | tail -1)
 S=$(echo "$GEOM" | tr ' ' '\n' | sed -n 's/^s=//p')
 L=$(echo "$GEOM" | tr ' ' '\n' | sed -n 's/^l=//p')
