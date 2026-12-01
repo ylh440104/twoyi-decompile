@@ -406,3 +406,63 @@ step is to instrument the `ClassLinker::FindClass` failure path in
 `system/lib64/libart.so` (the message string is at file offset `0x93566`) or to
 run the direct `SystemServer` command under a debugger to capture the descriptor
 argument.
+
+## The real classpaths come from `derive_classpath`
+
+The boot/system-server classpaths are not just the two `classpaths/*.pb` files
+under `/system`; every APEX ships its own, and `derive_classpath` merges all of
+them. The binary exists in the image at
+`/apex/com.android.sdkext/bin/derive_classpath` and runs in the guest:
+
+```
+exec 3< /tmp/a17/dev/__properties__
+ANDROID_ROOT=/system ANDROID_DATA=/data \
+ANDROID_ART_ROOT=/apex/com.android.art ANDROID_I18N_ROOT=/apex/com.android.i18n \
+ANDROID_TZDATA_ROOT=/apex/com.android.tzdata \
+/system/bin/linker64 /apex/com.android.sdkext/bin/derive_classpath
+cat /data/system/environ/classpath
+```
+
+That file is the authority (47 `.pb` files contribute). For CP2A it contains:
+
+- `BOOTCLASSPATH`: the 14 core jars **plus** ~20 APEX jars (`conscrypt`,
+  `conscrypt-nsc`, `framework-adservices`, `framework-sdksandbox`,
+  `framework-appsearch`, `framework-bluetooth`, `framework-configinfrastructure`,
+  `framework-crashrecovery`, `framework-devicelock`, `framework-healthfitness`,
+  `android.net.ipsec.ike`, `updatable-media`, `framework-mediaprovider`,
+  `framework-pdf`, `framework-pdf-v`, `framework-photopicker`, `framework-nfc`,
+  `framework-npumanager`, `framework-ondevicepersonalization`, `framework-statsd`,
+  `framework-permission`, `framework-permission-s`, ...);
+- `DEX2OATBOOTCLASSPATH`: still only the 14 core jars;
+- `SYSTEMSERVERCLASSPATH`: `services.jar` plus ~13 APEX `service-*.jar`;
+- `STANDALONE_SYSTEMSERVER_JARS`: bluetooth/devicelock/statsd/profiling/
+  scheduling/connectivity/uprobestats/uwb/wifi.
+
+Using only the two `/system` protos left those jars out, which is what produced
+`NoClassDefFoundError: Class not found using the boot class loader` during
+zygote preload: the missing class lives in one of those APEX jars. With the
+derived classpath zygote now reaches
+`Background verification of 358 classes from boot classpath` and the class
+error is gone.
+
+The `dalvik.vm.*` properties are also absent from the generated property area,
+so ART clamped the heap to 16 MB (`Clamp target GC heap from 25MB to 16MB`).
+`propov.c` now serves `dalvik.vm.heapstartsize/heapgrowthlimit/heapsize/
+heapminfree/heapmaxfree/heaptargetutilization` (16m/256m/512m/8m/32m/0.75).
+
+### Current blocker
+
+With the real classpath, zygote now dies with a native crash instead of a Java
+exception:
+
+```
+zygote64: Background verification of 358 classes from boot classpath
+zygote64: JIT Zygote looking at profile /system/etc/boot-image.prof
+F libc  : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x278
+```
+
+The crash is in the main thread right after `Zygote.nativeZygoteInit()` and
+happens with or without `--start-system-server`, with `-Xusejit:false` and with
+`-Ximage:/nonexistent.art`, so it is neither the fork nor the JIT nor the
+(boot image is rejected anyway: `read barrier state mismatch`). `am` runs fine
+with the same classpath and the same preload shim.

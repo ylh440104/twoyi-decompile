@@ -14,7 +14,13 @@ static const char* ov_names[] = {
   "ro.hardware",
   "ro.boot.hardware",
   "servicemanager.ready",
-  "ro.debuggable"
+  "ro.debuggable",
+  "dalvik.vm.heapstartsize",
+  "dalvik.vm.heapgrowthlimit",
+  "dalvik.vm.heapsize",
+  "dalvik.vm.heapminfree",
+  "dalvik.vm.heapmaxfree",
+  "dalvik.vm.heaptargetutilization"
 };
 static const char* ov_vals[] = {
   "arm64-v8a",
@@ -26,7 +32,13 @@ static const char* ov_vals[] = {
   "mt8786",
   "mt8786",
   "true",
-  "1"
+  "1",
+  "16m",
+  "256m",
+  "512m",
+  "8m",
+  "32m",
+  "0.75"
 };
 #define OVN ((int)(sizeof(ov_names)/sizeof(ov_names[0])))
 
