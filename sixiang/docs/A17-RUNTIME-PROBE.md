@@ -716,3 +716,21 @@ entries are real at listing time and closed again before the stat.  Pinning all
 listed descriptors instead breaks the zygote's own sockets
 (`Failed dup3() on descriptor -1`), so that route needs to keep `socket:` fds
 intact.
+
+### Update: socket name validation
+
+`DetachDescriptors()` calls `dup3(/dev/null, fd)` for every entry of
+`fds_to_close` without checking for -1.  `gUsapPoolSocketFD` stays -1 when the
+USAP pool is disabled, which is why the child aborted with
+`Failed dup3() on descriptor -1`.  The property overlay therefore enables the
+pool again (`usap_pool_enabled=true`, `usap_pool_size_min=1`).
+
+The next failure is `Unable to get socket name` for fd 3.  `bind()` +
+`getsockname()` work fine under proot (verified with a standalone program), so
+the descriptor the child validates is not the bound zygote socket: it is an
+unnamed AF_UNIX socket, and libandroid_runtime's `GetSocketName()` returns
+false for it.  Forcing `GetSocketName()` to return true only moves the failure
+to `Socket name not allowlisted :  (fd=3)` (empty name), and forcing
+`FileDescriptorAllowlist::IsAllowed()` to true leads to `dup3(-1)` later on.
+Next step: make `GetSocketName()` fill the name from `readlink(/proc/self/fd/N)`
+or find out why fd 3 is not the socket bound by `zsockexec`.
