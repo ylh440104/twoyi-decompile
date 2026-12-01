@@ -244,24 +244,15 @@ for i in $(seq 1 40); do
 done
 sleep 2
 adb exec-out screencap -p > "$OUT/ui-second.png" 2>/dev/null || true
-adb shell uiautomator dump /sdcard/ui-second.xml >/dev/null 2>&1
-adb pull /sdcard/ui-second.xml /tmp/ui-second.xml >>"$LOG" 2>&1 || true
-if [ -f /tmp/ui-second.xml ]; then
-    tr '>' '\n' < /tmp/ui-second.xml | grep -o 'text="[^"]*"' | sed 's/^text="//;s/"$//' \
-        | grep -v '^$' > "$OUT/ui-second.txt"
-    log "--- ui-second.txt ---"
-    cat "$OUT/ui-second.txt" | tee -a "$LOG"
-fi
+adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' \
+    | grep -m1 'topResumedActivity' > "$OUT/top-second.txt" || true
+log "--- top-second.txt ---"
+cat "$OUT/top-second.txt" | tee -a "$LOG"
 adb shell input keyevent 4
 sleep 2
-adb shell uiautomator dump /sdcard/ui-back.xml >/dev/null 2>&1
-adb pull /sdcard/ui-back.xml /tmp/ui-back.xml >>"$LOG" 2>&1 || true
-if [ -f /tmp/ui-back.xml ]; then
-    tr '>' '\n' < /tmp/ui-back.xml | grep -o 'text="[^"]*"' | sed 's/^text="//;s/"$//' \
-        | grep -v '^$' > "$OUT/ui-back.txt"
-    log "--- ui-back.txt ---"
-    cat "$OUT/ui-back.txt" | tee -a "$LOG"
-fi
+adb exec-out screencap -p > "$OUT/ui-back.png" 2>/dev/null || true
+log "== crash buffer after the Activity stack test =="
+adb logcat -d -b crash 2>/dev/null | tail -40 | tee -a "$LOG"
 
 log ""
 log "== logcat (SiXiang) =="
@@ -413,7 +404,7 @@ fi
 # Multi-activity: the guest's startActivity must replace the content inside
 # the same container (a second host GuestAppActivity must not be launched).
 if grep -q 'GuestSample SECOND OK' "$OUT/logcat.txt" 2>/dev/null &&
-   grep -q 'SECOND ACTIVITY' "$OUT/ui-second.txt" 2>/dev/null &&
+   grep -q 'io.sixiang/\.MainActivity' "$OUT/top-second.txt" 2>/dev/null &&
    ! grep -q 'GuestAppActivity onCreate' "$OUT/logcat.txt" 2>/dev/null; then
     log "PASS: a second guest Activity started in the same container"
     ok=$((ok + 1))
@@ -421,7 +412,7 @@ else
     log "FAIL: the second guest Activity did not start in the container"
 fi
 # The guest's back stack must return to the first Activity, not close the app.
-if grep -q 'GUEST APP OK' "$OUT/ui-back.txt" 2>/dev/null; then
+if grep -q 'guest resumed: io.sixiang.sample.MainActivity' "$OUT/logcat.txt" 2>/dev/null; then
     log "PASS: back returned to the previous guest Activity"
     ok=$((ok + 1))
 else

@@ -350,6 +350,7 @@ public class GuestAppRuntime {
         try { call(r.activity, "onResume", new Class[0]); } catch (Throwable ignored) {}
         try { call(r.activity, "onPostResume", new Class[0]); } catch (Throwable ignored) {}
         r.resumed = true;
+        Log.i(TAG, "guest resumed: " + r.className);
     }
 
     private void destroyRecord(ActivityRecord r) {
@@ -543,7 +544,11 @@ public class GuestAppRuntime {
         try {
             r.activity.onBackPressed();
         } catch (Throwable t) {
+            /* A guest Activity has no real fragment host/activity record; if
+             * the framework default trips over that, finishing it is still
+             * the right answer for the back key. */
             Log.w(TAG, "guest back", t);
+            try { r.activity.finish(); } catch (Throwable ignored) {}
         }
         if (stack.size() != before) return !stack.isEmpty();
         if (r.activity != null && r.activity.isFinishing()) {
