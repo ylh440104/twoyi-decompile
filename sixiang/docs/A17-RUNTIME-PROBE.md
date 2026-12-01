@@ -84,6 +84,20 @@ including `oat/arm64`) next to `system/bin` and `system/lib64`; there is no
 first-boot dex2oat for the framework. `sixiang/aot/extract_gsi_aot.sh`
 reproduces the extraction from `system.img` without root.
 
+## APEX and init
+
+`sixiang/apex/unpack.py` now falls back to a raw copy when `simg2img` is
+missing; on the CP2A image it expanded **38/38 APEX** into 488 MiB, including
+`apex/com.android.runtime/bin/linkerconfig` and the bootstrap linker.
+
+Running `init` for a private property area is not working under proot: a
+nested `proot -r` either gets `execve: Permission denied` (app-data exec) or,
+through `mini_loader`, exits 255 before creating `/dev/__properties__` — init
+still expects to be PID 1 and to mount its own tmpfs. The next attempt is the
+CI path already documented in `T3-init-actually-ran.md`: run init under
+qemu-aarch64 in a real chroot with a tmpfs `/dev`, let it create
+`/dev/__properties__`, then carry that directory into the runtime.
+
 ## What this changes
 
 - Android 17 `servicemanager` is runnable far enough to prove the loader path.
