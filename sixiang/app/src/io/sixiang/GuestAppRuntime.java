@@ -369,6 +369,8 @@ public class GuestAppRuntime {
     /** Pops the top guest Activity; the caller usually is Activity.finish(). */
     void finishTop() {
         if (finishing) return;
+        Log.i(TAG, "finishTop size=" + stack.size()
+                + " top=" + (stack.isEmpty() ? "none" : top().className));
         if (stack.isEmpty()) {
             finishCurrent();
             return;
@@ -539,6 +541,8 @@ public class GuestAppRuntime {
 
     public boolean back() {
         ActivityRecord r = top();
+        Log.i(TAG, "guest back stack=" + stack.size()
+                + " top=" + (r == null ? "none" : r.className));
         if (r == null) return false;
         int before = stack.size();
         try {
@@ -550,6 +554,7 @@ public class GuestAppRuntime {
             Log.w(TAG, "guest back", t);
             try { r.activity.finish(); } catch (Throwable ignored) {}
         }
+        Log.i(TAG, "guest back after stack=" + stack.size() + " before=" + before);
         if (stack.size() != before) return !stack.isEmpty();
         if (r.activity != null && r.activity.isFinishing()) {
             finishTop();

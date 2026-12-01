@@ -574,6 +574,9 @@ private void showGuestApps() {
 
     @Override
     public void onBackPressed() {
+        android.util.Log.i("SiXiang", "host back layer="
+                + (appLayer == null ? -1 : appLayer.getVisibility())
+                + " rt=" + (guestRuntime != null));
         if (appLayer != null && appLayer.getVisibility() == View.VISIBLE) {
             if (guestRuntime != null && guestRuntime.back()) return;
             closeGuestApp();
