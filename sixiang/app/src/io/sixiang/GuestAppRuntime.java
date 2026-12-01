@@ -375,6 +375,7 @@ public class GuestAppRuntime {
     }
 
     void startGuestIntent(Intent intent) {
+        Log.i(TAG, "startGuestIntent " + intent + " pkg=" + pkg + " apk=" + apkPath);
         ComponentName cn = intent.getComponent();
         if (cn == null && intent.getPackage() != null && pkg.equals(intent.getPackage())) {
             Intent i = new Intent(host, GuestAppActivity.class);
@@ -417,6 +418,7 @@ public class GuestAppRuntime {
         @Override
         public void startActivityFromChild(Activity child, Intent intent,
                                            int requestCode) {
+            Log.i(TAG, "parent startActivityFromChild " + intent);
             rt.startGuestIntent(intent);
         }
     }

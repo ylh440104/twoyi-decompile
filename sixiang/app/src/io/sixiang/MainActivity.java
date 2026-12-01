@@ -374,6 +374,7 @@ public class MainActivity extends Activity {
         ui.post(statusTick);
 
         String startApk = getIntent().getStringExtra("sixiang.apk");
+        say("intent: apk=" + startApk + " second=" + getIntent().getBooleanExtra("sixiang.second", false));
         if (startApk != null) {
             Bundle guestExtras = null;
             if (getIntent().getBooleanExtra("sixiang.second", false)) {

@@ -51,7 +51,9 @@ public class MainActivity extends Activity {
         }
 
         if (getIntent() != null && getIntent().getBooleanExtra("sixiang.second", false)) {
+            Log.i("SiXiang", "GuestSample second extra=true");
             startActivity(new android.content.Intent(this, SecondActivity.class));
+            Log.i("SiXiang", "GuestSample startActivity returned");
         }
     }
 
