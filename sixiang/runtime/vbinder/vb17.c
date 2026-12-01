@@ -184,6 +184,10 @@ int poll(struct pollfd* fds, unsigned long nfds, int timeout){
 void android_set_abort_message(const char* msg){ logmsg("VB17 abortmsg="); logmsg(msg?msg:"?"); logmsg("\n"); }
 void abort(void){ logmsg("VB17 abort()\n"); sc1(94,134); for(;;){} }
 int selinux_status_open(int fallback){ (void)fallback; return 0; }
+/* the container has no SELinux policy for the guest: pretend success */
+int selinux_android_setcontext(unsigned int uid, int is_system_server, const char* seinfo, const char* name){ (void)uid; (void)is_system_server; (void)seinfo; (void)name; return 0; }
+int selinux_android_setcon(const char* con){ (void)con; return 0; }
+int selinux_android_restorecon(const char* path, unsigned int flags){ (void)path; (void)flags; return 0; }
 int selinux_status_getenforce(void){ return 0; }
 unsigned int selinux_status_policyload(void){ return 1; }
 int selinux_status_updated(void){ return 0; }

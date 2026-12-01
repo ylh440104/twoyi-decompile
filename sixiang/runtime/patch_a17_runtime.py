@@ -35,6 +35,9 @@ FORK_PATCHES = [
     (0x13BDF8, bytes.fromhex("ff8303d1"), (0x52800020).to_bytes(4, "little")),
     (0x13BDFC, bytes.fromhex("fd7b0aa9"), (0xD65F03C0).to_bytes(4, "little")),
     (0x13C138, bytes.fromhex("ff8303d1"), (0x52800020).to_bytes(4, "little")),
+    # unprivileged container: ignore prctl(PR_CAPBSET_DROP) and set_sched_policy EPERM
+    (0x11BD84, bytes.fromhex("01010054"), (0x14000035).to_bytes(4, "little")),
+    (0x11D984, bytes.fromhex("d8860035"), (0xD503201F).to_bytes(4, "little")),
     (0x13C13C, bytes.fromhex("fd7b0aa9"), (0xD65F03C0).to_bytes(4, "little")),
 ]
 
