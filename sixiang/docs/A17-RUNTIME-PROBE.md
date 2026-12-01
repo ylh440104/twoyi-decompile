@@ -771,3 +771,17 @@ VB17 BWR r=0
 
 Next: start `servicemanager` on the same driver so system_server can register
 its services (it currently blocks on the first `addService`).
+
+### servicemanager
+
+`/system/bin/servicemanager` is linked against `/system/bin/bootstrap/linker64`
+which the extracted image lacks; a symlink to `/system/bin/linker64` fixes the
+`exec` failure.  With the out-of-process driver up, servicemanager starts, opens
+the binder fd and completes `BINDER_VERSION` / `SET_MAX_THREADS`
+(`VB17 open fd=5`, `ioctl cmd=3221512713 r=0`), i.e. it becomes the context
+manager.  system_server then blocks on its first `BINDER_WRITE_READ` reply
+(`ws=0` poll) instead of aborting - the 8.1 driver does not deliver that answer
+yet.
+
+`start_services.sh` performs all three steps (bootstrap linker symlink, driver,
+servicemanager).
