@@ -64,6 +64,15 @@ public class AppsActivity extends Activity {
         root.addView(install);
 
         setContentView(root);
+        String installPath = getIntent().getStringExtra("sixiang.install");
+        if (installPath != null) {
+            try {
+                GuestApps.App a = GuestApps.installPath(this, installPath);
+                Log.i("SiXiang", "已安装容器应用: " + a.label);
+            } catch (Throwable t) {
+                Log.e("SiXiang", "安装失败", t);
+            }
+        }
         refresh();
     }
 

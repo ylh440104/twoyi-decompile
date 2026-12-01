@@ -530,7 +530,12 @@ private void showGuestApps() {
         appLayer.addView(content, clp);
 
         try {
-            guestRuntime = GuestAppRuntime.start(this, content, apk, activity);
+            guestRuntime = GuestAppRuntime.start(this, content, apk, activity,
+                    new Runnable() {
+                        public void run() {
+                            closeGuestApp();
+                        }
+                    });
             say("guest app: " + apk + " / " + activity);
         } catch (Throwable t) {
             say("guest app 失败: " + t);

@@ -48,7 +48,9 @@ public class GuestAppRuntime {
     private final FrameLayout container;
     private final String apkPath;
     private final String activityName;
+    private final Runnable onFinish;
 
+    private String pkg;
     private Activity guest;
     private Window guestWindow;
     private Application guestApp;
@@ -56,17 +58,24 @@ public class GuestAppRuntime {
     private boolean resumed;
 
     private GuestAppRuntime(Activity host, FrameLayout container,
-                            String apkPath, String activityName) {
+                            String apkPath, String activityName, Runnable onFinish) {
         this.host = host;
         this.container = container;
         this.apkPath = apkPath;
         this.activityName = activityName;
+        this.onFinish = onFinish;
     }
 
     public static GuestAppRuntime start(Activity host, FrameLayout container,
                                         String apkPath, String activityName)
             throws Exception {
-        GuestAppRuntime r = new GuestAppRuntime(host, container, apkPath, activityName);
+        return start(host, container, apkPath, activityName, null);
+    }
+
+    public static GuestAppRuntime start(Activity host, FrameLayout container,
+                                        String apkPath, String activityName,
+                                        Runnable onFinish) throws Exception {
+        GuestAppRuntime r = new GuestAppRuntime(host, container, apkPath, activityName, onFinish);
         r.launch();
         return r;
     }
@@ -97,6 +106,7 @@ public class GuestAppRuntime {
                 PackageManager.GET_ACTIVITIES | PackageManager.GET_META_DATA);
         if (pi == null || pi.applicationInfo == null) throw new Exception("bad apk: " + path);
         ApplicationInfo ai = pi.applicationInfo;
+        pkg = pi.packageName;
         ai.sourceDir = path;
         ai.publicSourceDir = path;
         String libDir = GuestApkLibs.extract(host, path, pi.packageName);
@@ -169,7 +179,7 @@ public class GuestAppRuntime {
         setField(guest, "mInstrumentation", new Instrumentation());
         setField(guest, "mToken", token);
         setField(guest, "mWindowManager", host.getWindowManager());
-        setField(guest, "mParent", null);
+        setField(guest, "mParent", new GuestParent(this));
         step("fields");
 
         Class<?> phoneWindow = Class.forName("com.android.internal.policy.PhoneWindow");
@@ -352,6 +362,52 @@ public class GuestAppRuntime {
         guestWindow = null;
         guestApp = null;
         resumed = false;
+    }
+
+    void finishCurrent() {
+        if (onFinish != null) onFinish.run();
+        else host.finish();
+    }
+
+    void startGuestIntent(Intent intent) {
+        ComponentName cn = intent.getComponent();
+        if (cn == null && intent.getPackage() != null && pkg.equals(intent.getPackage())) {
+            Intent i = new Intent(host, GuestAppActivity.class);
+            i.putExtra("apk", apkPath);
+            host.startActivity(i);
+            return;
+        }
+        if (cn != null && pkg.equals(cn.getPackageName())) {
+            Intent i = new Intent(host, GuestAppActivity.class);
+            i.putExtra("apk", apkPath);
+            i.putExtra("activity", cn.getClassName());
+            host.startActivity(i);
+            return;
+        }
+        try {
+            host.startActivity(intent);
+        } catch (Throwable t) {
+            Log.w(TAG, "host intent", t);
+        }
+    }
+
+    static class GuestParent extends Activity {
+        private final GuestAppRuntime rt;
+
+        GuestParent(GuestAppRuntime rt) {
+            this.rt = rt;
+        }
+
+        @Override
+        public void finishFromChild(Activity child) {
+            rt.finishCurrent();
+        }
+
+        @Override
+        public void startActivityFromChild(Activity child, Intent intent,
+                                           int requestCode, Bundle options) {
+            rt.startGuestIntent(intent);
+        }
     }
 
     static class GuestContext extends android.view.ContextThemeWrapper {

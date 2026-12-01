@@ -105,9 +105,40 @@ public class GuestApps {
 
     /** Copies a content:// APK into files/guestapps and returns its metadata. */
     public static App install(Context ctx, Uri uri) throws Exception {
-        File out = new File(dir(ctx), "imported-" + System.currentTimeMillis() + ".apk");
         InputStream in = ctx.getContentResolver().openInputStream(uri);
         if (in == null) throw new Exception("cannot open " + uri);
+        File out = new File(dir(ctx), "imported-" + System.currentTimeMillis() + ".apk");
+        copy(in, out);
+        App a = read(ctx.getPackageManager(), out);
+        if (a == null) {
+            //noinspection ResultOfMethodCallIgnored
+            out.delete();
+            throw new Exception("not a valid APK");
+        }
+        return a;
+    }
+
+    /** Copies a filesystem APK (used by adb-driven tests and file paths). */
+    public static App installPath(Context ctx, String path) throws Exception {
+        File src = new File(path);
+        if (!src.isFile()) throw new Exception("no file " + path);
+        File out = new File(dir(ctx), "imported-" + System.currentTimeMillis() + ".apk");
+        InputStream in = new java.io.FileInputStream(src);
+        try {
+            copy(in, out);
+        } finally {
+            try { in.close(); } catch (Throwable ignored) {}
+        }
+        App a = read(ctx.getPackageManager(), out);
+        if (a == null) {
+            //noinspection ResultOfMethodCallIgnored
+            out.delete();
+            throw new Exception("not a valid APK");
+        }
+        return a;
+    }
+
+    private static void copy(InputStream in, File out) throws Exception {
         OutputStream o = new FileOutputStream(out);
         try {
             byte[] buf = new byte[65536];
@@ -117,12 +148,5 @@ public class GuestApps {
             try { in.close(); } catch (Throwable ignored) {}
             try { o.close(); } catch (Throwable ignored) {}
         }
-        App a = read(ctx.getPackageManager(), out);
-        if (a == null) {
-            //noinspection ResultOfMethodCallIgnored
-            out.delete();
-            throw new Exception("not a valid APK");
-        }
-        return a;
     }
 }

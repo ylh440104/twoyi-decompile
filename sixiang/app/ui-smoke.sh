@@ -219,6 +219,14 @@ adb exec-out screencap -p > "$OUT/ui-apps.png" 2>/dev/null || true
 log "ui-apps.png: $(ls -l "$OUT/ui-apps.png" 2>/dev/null | awk '{print $5}') bytes"
 
 log ""
+log "== install an APK from a file path =="
+unzip -p sixiang/app/dist/SiXiang.apk assets/sample.apk > /tmp/sample-install.apk 2>/dev/null || true
+adb push /tmp/sample-install.apk /sdcard/Android/data/io.sixiang/files/install.apk 2>&1 | tee -a "$LOG"
+adb shell am start -W -n "$APP/.AppsActivity" \
+    --es sixiang.install /sdcard/Android/data/io.sixiang/files/install.apk 2>&1 | tee -a "$LOG"
+sleep 2
+
+log ""
 log "== logcat (SiXiang) =="
 # Keep the whole log: a tapped 'ls /system/lib64' prints hundreds of lines, and a
 # tail of it pushes the app's own verdict lines out of the window (that is how a
@@ -358,7 +366,14 @@ if grep -q 'GuestSample PM OK' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: the guest PackageManager did not see its package"
 fi
+# Install path: copy an APK from a filesystem path into files/guestapps.
+if grep -q '已安装容器应用' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: an APK was installed into the container"
+    ok=$((ok + 1))
+else
+    log "FAIL: APK installation did not complete"
+fi
 # The number below is the number of checks above: every PASS adds one, so a
 # single FAIL makes the count disagree and the step go red.
-[ "$ok" = "14" ] && exit 0
+[ "$ok" = "15" ] && exit 0
 exit 1
