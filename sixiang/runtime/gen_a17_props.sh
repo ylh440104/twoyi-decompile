@@ -85,6 +85,9 @@ if [ -d "$ROOT/dev/__properties__" ]; then
     cp -a "$ROOT/dev/__properties__" "$OUT/"
     find "$OUT/__properties__" -maxdepth 1 -type f -printf '%f %s\n' | sort \
         > "$OUT/properties.txt"
+    # Same libc property path servicemanager uses; proves the area works.
+    timeout 8 chroot "$ROOT" /system/bin/getprop ro.build.version.sdk \
+        > "$OUT/getprop.txt" 2>&1 || true
     echo "OK: $(du -sh "$OUT/__properties__" | cut -f1)"
 else
     echo "MISSING /dev/__properties__" >&2
