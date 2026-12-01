@@ -11,3 +11,10 @@ cd "$(dirname "$0")"
 gcc -shared -fPIC -nostdlib -fno-stack-protector \
     -o "$OUT/libvb17.so" vb17.c
 echo "built $OUT/libvb17.so"
+
+# Same shim plus the property overlay (ro.zygote, ro.hardware.egl, ...).
+# The overlay calls into bionic through dlopen("/system/lib64/libc.so",
+# RTLD_NOLOAD); a plain "libc.so" lookup would load a second copy of libc.
+gcc -shared -fPIC -nostdlib -fno-stack-protector \
+    -o "$OUT/libvb17p.so" vb17.c propov.c
+echo "built $OUT/libvb17p.so"

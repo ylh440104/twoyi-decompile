@@ -14,14 +14,7 @@ extern void* dlopen(const char*, int);
 extern char* dlerror(void);
 extern char* getenv(const char*);
 extern void* dlsym(void*, const char*);
-static void* (*vb_real_get_ns)(const char*);
-void* android_get_exported_namespace(const char* n) {
-  if (!vb_real_get_ns) {
-    void* h = dlopen("libdl_android.so", 2);
-    if (h) vb_real_get_ns = (void* (*)(const char*))dlsym(h, "android_get_exported_namespace");
-  }
-  return vb_real_get_ns ? vb_real_get_ns(n) : 0;
-}
+void* android_get_exported_namespace(const char* n) { return 0; }
 
 #define SYS_read 63
 #define SYS_write 64
