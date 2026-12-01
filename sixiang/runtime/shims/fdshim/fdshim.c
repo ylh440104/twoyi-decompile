@@ -302,4 +302,94 @@ long getdents64(int fd, void* dirp, ulong count) {
     fill_gaps();
   }
   return n;
+}/* ---- socket names for /proc/self/fd/N -------------------------------
+ *
+ * FileDescriptorInfo::GetSocketName() falls back to readlink() of the
+ * descriptor when getsockname() has no path.  proot fails that readlink for
+ * sockets, which aborts the system server child with "Unable to get socket
+ * name".  Synthesize the kernel's "socket:[inode]" text in that case.
+ */
+
+static long (*real_readlinkat)(int, const char*, char*, ulong);
+static long (*real_readlink)(const char*, char*, ulong);
+
+static int parse_fd_path(const char* path) {
+  if (!path) return -1;
+  if (!contains(path, "/fd/")) return -1;
+  const char* p = path;
+  const char* slash = 0;
+  while (*p) {
+    if (*p == '/') slash = p;
+    p++;
+  }
+  if (!slash) return -1;
+  long v = to_long(slash + 1);
+  return v >= 0 && v < MAX_FD ? (int)v : -1;
+}
+
+/* "socket:[<inode>]" */
+static int make_socket_name(unsigned long ino, char* out, ulong size) {
+  const char* pre = "socket:[";
+  int i = 0;
+  while (pre[i]) {
+    if ((ulong)i + 1 >= size) return -1;
+    out[i] = pre[i];
+    i++;
+  }
+  char num[24];
+  int k = 0;
+  if (ino == 0) num[k++] = '0';
+  while (ino > 0) {
+    num[k++] = (char)('0' + (ino % 10));
+    ino /= 10;
+  }
+  for (int j = k - 1; j >= 0; j--) {
+    if ((ulong)i + 1 >= size) return -1;
+    out[i++] = num[j];
+  }
+  if ((ulong)i + 1 >= size) return -1;
+  out[i++] = ']';
+  out[i] = 0;
+  return i;
+}
+
+static long synth_socket_link(int fd, char* buf, ulong size) {
+  char st[128];
+  if (sc6(80, fd, (long)st, 0, 0, 0, 0) != 0) return -1; /* fstat */
+  unsigned int mode = *(unsigned int*)(st + 16);
+  if ((mode & 0xF000) != 0xC000) return -1; /* not S_IFSOCK */
+  unsigned long ino = *(unsigned long*)(st + 8);
+  return make_socket_name(ino, buf, size);
+}
+
+long readlinkat(int dirfd, const char* path, char* buf, ulong size) {
+  init();
+  if (!real_readlinkat) {
+    void* h = dlopen("/system/lib64/libc.so", 6);
+    if (h) {
+      real_readlinkat = (long (*)(int, const char*, char*, ulong))dlsym(h, "readlinkat");
+      real_readlink = (long (*)(const char*, char*, ulong))dlsym(h, "readlink");
+    }
+  }
+  long r = real_readlinkat ? real_readlinkat(dirfd, path, buf, size)
+                           : sc6(78, dirfd, (long)path, (long)buf, (long)size, 0, 0);
+  if (r >= 0) return r;
+  int fd = parse_fd_path(path);
+  if (fd < 0) return r;
+  long s = synth_socket_link(fd, buf, size);
+  return s;
+}
+
+long readlink(const char* path, char* buf, ulong size) {
+  init();
+  if (!real_readlink) {
+    void* h = dlopen("/system/lib64/libc.so", 6);
+    if (h) real_readlink = (long (*)(const char*, char*, ulong))dlsym(h, "readlink");
+  }
+  long r = real_readlink ? real_readlink(path, buf, size)
+                         : sc6(78, -100, (long)path, (long)buf, (long)size, 0, 0);
+  if (r >= 0) return r;
+  int fd = parse_fd_path(path);
+  if (fd < 0) return r;
+  return synth_socket_link(fd, buf, size);
 }

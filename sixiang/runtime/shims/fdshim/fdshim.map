@@ -4,4 +4,6 @@ LIBC {
     readdir;
     closedir;
     getdents64;
+    readlinkat;
+    readlink;
 };
