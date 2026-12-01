@@ -72,6 +72,8 @@ else
         > "$OUT/init.log" 2>&1 || true
 fi
 
+dmesg > "$OUT/dmesg.txt" 2>&1 || true
+
 echo "== collect =="
 if [ -d "$ROOT/dev/__properties__" ]; then
     cp -a "$ROOT/dev/__properties__" "$OUT/"
