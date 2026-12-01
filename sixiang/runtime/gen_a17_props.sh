@@ -49,7 +49,7 @@ mount -t proc proc "$ROOT/proc"
 mount -t sysfs sysfs "$ROOT/sys"
 
 echo "== linkerconfig =="
-chroot "$ROOT" "${RUN[@]}" /system/bin/linkerconfig --target /linkerconfig \
+chroot "$ROOT" "${RUN[@]}" /apex/com.android.runtime/bin/linkerconfig --target /linkerconfig \
     > "$OUT/linkerconfig.log" 2>&1 || true
 ls -l "$ROOT/linkerconfig" >> "$OUT/linkerconfig.log" 2>&1 || true
 
