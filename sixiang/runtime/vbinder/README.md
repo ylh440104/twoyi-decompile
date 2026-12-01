@@ -37,3 +37,22 @@ a 17 process is still blocked: the client opens/mmaps successfully but the 8.1
 driver does not answer its first `BINDER_VERSION` ioctl yet.  That is the next
 thing to fix (see the `VBINDER: binder ioctl unknown` log line; the driver
 rejects `SET_CONTEXT_MGR_EXT` but accepts the legacy command).
+
+A second probe rules out the driver for external clients: a 17 process that
+calls `virtual_binder_open`/`virtual_binder_mmap`/`virtual_binder_ioctl`
+directly gets `fd`, a shared arena and `BINDER_VERSION=8` from the 17
+servicemanager.  So the driver accepts external filps and ioctls.
+
+The end-to-end transaction is proven with the 8.1 client instead:
+
+```
+# 8.1 servicemanager (patched to /tmp/vbinder) + 8.1 service client
+service8 list
+Found 0 services:
+```
+
+That is a real `listServices` transaction through the userspace driver with a
+reply.  Remaining work: make 17 libbinder issue that transaction.  `cmd -l`
+with the shim opens/mmaps but then spins before its first `BC_TRANSACTION`
+(its own thread-pool startup was stubbed out for the probe); `service` (17)
+stalls earlier in liblog.  Neither is a driver failure.

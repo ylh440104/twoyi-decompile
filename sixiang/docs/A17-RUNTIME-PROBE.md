@@ -154,10 +154,24 @@ back to `BINDER_SET_CONTEXT_MGR` and **succeeds**, then stays in its looper.
 The process no longer aborts with "Binder ioctl to become context manager
 failed".
 
-Still blocked: a 17 or 8.1 client connects and mmaps, but its first
-`BINDER_VERSION` ioctl never gets a reply from the driver. `service list` also
-stalls in liblog before opening binder, which is a separate host-environment
-issue. The next N4 step is to instrument `handle_ioctl_runnable` around the
-version packet and fix the client identity/arg-size mismatch (the driver log
-shows `binder ioctl unknown: :1075339789`, so at least the 8.1 driver is
-answering ioctls in-process).
+Verified round-trip: the 8.1 `service` client, pointed at the 8.1
+`servicemanager` over the same driver, completes a real `listServices`
+transaction:
+
+```
+service8 list
+Found 0 services:
+```
+
+and a 17 process calling `virtual_binder_open`/`virtual_binder_mmap`/
+`virtual_binder_ioctl` directly gets a filp, a shared arena and
+`BINDER_VERSION=8` from the 17 servicemanager. The driver accepts external
+clients and ioctls.
+
+Still blocked: 17 libbinder's own startup path never issues the first
+`BC_TRANSACTION` in this environment. `cmd -l` opens, mmaps, then spins (its
+`ProcessState::startThreadPool` was stubbed out for the probe, so it is not
+the thread pool); `service` stalls in liblog before opening binder. Neither
+failure is in the vbinder driver. The next N4 step is to get a minimal 17
+client to transact (call `BpServiceManager` through 8.1 libbinder, or fix the
+17 `cmd` startup), then repeat for `zygote`/`system_server`.
