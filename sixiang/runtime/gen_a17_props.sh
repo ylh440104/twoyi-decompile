@@ -66,10 +66,10 @@ echo "== init =="
 if command -v unshare >/dev/null 2>&1; then
     timeout 30 unshare --pid --fork --mount-proc \
         strace -D -f -o "$OUT/init.strace" \
-        chroot "$ROOT" "${RUN[@]}" /system/bin/init \
+        chroot "$ROOT" "${RUN[@]}" /system/bin/init second \
         > "$OUT/init.log" 2>&1 || true
 else
-    timeout 25 chroot "$ROOT" "${RUN[@]}" /system/bin/init \
+    timeout 25 chroot "$ROOT" "${RUN[@]}" /system/bin/init second \
         > "$OUT/init.log" 2>&1 || true
 fi
 
