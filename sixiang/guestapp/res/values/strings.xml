@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Guest Sample</string>
+    <string name="guest_ok">GUEST APP OK</string>
+    <string name="click">点我 / CLICK</string>
+</resources>

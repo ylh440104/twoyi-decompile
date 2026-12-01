@@ -86,15 +86,17 @@ ls -l "$WORK/base.apk" || exit 1
 echo
 echo "== sample guest APK (runs in GuestAppActivity) =="
 GUEST=$WORK/guestapk
-mkdir -p "$GUEST/classes"
+mkdir -p "$GUEST/classes" "$GUEST/flat" "$GUEST/gen"
+"$BT/aapt2" compile --dir sixiang/guestapp/res -o "$GUEST/flat" || exit 1
 "$BT/aapt2" link -I "$JAR" \
     --manifest sixiang/guestapp/AndroidManifest.xml \
     --min-sdk-version 26 --target-sdk-version 28 \
-    -o "$GUEST/base.apk" || exit 1
+    --java "$GUEST/gen" \
+    -o "$GUEST/base.apk" "$GUEST"/flat/*.flat || exit 1
 # shellcheck disable=SC2046
 javac -source 8 -target 8 -nowarn -Xlint:-options -classpath "$JAR" \
       -d "$GUEST/classes" \
-      $(find sixiang/guestapp/src -name '*.java') || exit 1
+      $(find sixiang/guestapp/src "$GUEST/gen" -name '*.java') || exit 1
 # shellcheck disable=SC2046
 "$BT/d8" --lib "$JAR" --min-api 26 --output "$GUEST" \
     $(find "$GUEST/classes" -name '*.class') || exit 1

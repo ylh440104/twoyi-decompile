@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="40dp"
+    android:background="#ffffff">
+
+    <TextView
+        android:id="@+id/label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/guest_ok"
+        android:textSize="28sp"
+        android:textColor="#1450b4"
+        android:gravity="center" />
+
+    <Button
+        android:id="@+id/click"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/click"
+        android:textSize="18sp" />
+
+    <View
+        android:id="@+id/art"
+        android:layout_width="match_parent"
+        android:layout_height="260dp"
+        android:layout_marginTop="30dp"
+        android:background="#3f51b5" />
+
+    <TextView
+        android:id="@+id/pm"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="12sp"
+        android:textColor="#444444" />
+</LinearLayout>
