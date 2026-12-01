@@ -466,3 +466,35 @@ happens with or without `--start-system-server`, with `-Xusejit:false` and with
 `-Ximage:/nonexistent.art`, so it is neither the fork nor the JIT nor the
 (boot image is rejected anyway: `read barrier state mismatch`). `am` runs fine
 with the same classpath and the same preload shim.
+
+### Crash localized: `JVM_NativeLoad` during `preloadSharedLibraries`
+
+`libconfig.txt` was extended to create one namespace per APEX that owns a
+`javalib`/`lib64` directory (28 of them), because ART asks the linker for
+`com_android_<apex>` when a boot-classpath class calls `System.loadLibrary`.
+
+A tiny `LD_PRELOAD` SIGSEGV handler (`dladdr` + `backtrace`) gives the stack for
+the remaining crash:
+
+```
+CRASH sig=b frames=28
+  libopenjdkjvm.so +0x5728      (JVM_NativeLoad)
+  libart.so +0x2b03a0
+  ...
+  libart.so +0x66b1fc           (ClassLinker::InitializeClass)
+  libart.so +0x31c5d8           (ClassLinker::EnsureInitialized)
+```
+
+logcat shows the sequence `Calling ZygoteHooks.beginPreload()` →
+`Preloading classes...` → `Preloading shared libraries...` and then
+`Fatal signal 11 (SEGV_MAPERR) fault addr 0x278` with `tid == pid` (main).
+Disassembling `JVM_NativeLoad` at 0x5728 shows `ldr x8, [x8]` where `x8` was
+loaded from `.data.rel.ro+0x240` and holds `0x278` — a small integer where a
+pointer is expected, i.e. the `system.loadLibrary` → `OpenNativeLibrary` →
+`android_dlopen_ext` path dereferences an un-relocated/never-initialized slot.
+
+The same call succeeds in a plain `app_process` process (`am`), so it depends on
+the zygote preload path (boot class loader namespace), not on the library
+itself.  Reproduces with `-Xusejit:false`, `-Ximage:/nonexistent.art`, with and
+without `--start-system-server`, and with a two-class `preloaded-classes` list,
+so it is not the image, the JIT, the fork or `preloadClasses`.

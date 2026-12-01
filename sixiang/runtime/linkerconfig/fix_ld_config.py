@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
 """Make the generated Android 17 linker config usable inside the container.
 
-`linkerconfig --target /linkerconfig` writes a config for a real device.  In
-the container every APEX lives under /tmp/a17apex and the process' libraries
-end up in one namespace while ART loads boot-classpath JNI libraries in
-another.  Bionic then loads a second copy of libc, and libc's IE-model TLS
-relocations are rejected for dlopened libraries:
+`linkerconfig --target /linkerconfig` writes a config for a real device.  In the
+container every APEX lives under /tmp/a17apex and the process' libraries end up
+in one namespace while ART loads boot-classpath JNI libraries in another.
+Bionic then loads a second copy of libc and rejects libc's IE-model TLS
+relocations for dlopened libraries.
 
-    TLS symbol "" in dlopened ".../libc.so" ... using IE access model
+This script:
 
-This script patches the config so that the namespace that already holds libc
-is linked into every namespace that loads libraries:
-
-* the executable's own namespace keeps libc (`default`),
-* `system` and the APEX namespaces link to it with an explicit shared_libs
-  list (bionic refuses a link without one),
-* `default` can reach back into `system`.
+* keeps the base `namespace.default.permitted.paths = /system/${LIB}` entry;
+* links every namespace that loads libraries to the one that already holds
+  libc (`default`), with an explicit shared_libs list (bionic refuses a link
+  without one);
+* creates a namespace per APEX that has a javalib/lib64 directory, because ART
+  asks the linker for `com_android_<apex>` when a boot-classpath class calls
+  System.loadLibrary.
 
 Usage: fix_ld_config.py /linkerconfig/ld.config.txt
 """
+import glob
+import os
 import sys
 
 
@@ -29,21 +31,18 @@ def shared_libs_value(lines):
     raise SystemExit('no default->system shared_libs list to copy')
 
 
-def main(path):
-    lines = open(path).read().split('\n')
-    libs = shared_libs_value(lines)
-    section_end = lines.index('[vendor]') if '[vendor]' in lines else len(lines)
-
+def link_namespaces(lines, libs):
+    end = lines.index('[vendor]') if '[vendor]' in lines else len(lines)
     out = []
     for i, line in enumerate(lines):
-        # The hand-edited permitted.paths line used to overwrite the base path.
         if line.startswith('namespace.default.permitted.paths = /tmp/a17apex'):
             out.append('namespace.default.permitted.paths = /system/${LIB}')
             out.append('namespace.default.permitted.paths += /tmp/a17apex')
-            out.append(line.replace('namespace.default.permitted.paths = /tmp/a17apex:', 'namespace.default.permitted.paths += ', 1))
+            out.append(line.replace('namespace.default.permitted.paths = /tmp/a17apex:',
+                                    'namespace.default.permitted.paths += ', 1))
             continue
         out.append(line)
-        if i >= section_end:
+        if i >= end:
             continue
         if line == 'namespace.default.visible = true':
             out.append('namespace.default.links = system')
@@ -62,8 +61,43 @@ def main(path):
             out.append('namespace.com_android_art.permitted.paths += /system')
             out.append('namespace.com_android_art.permitted.paths += /apex')
             out.append('namespace.com_android_art.permitted.paths += /tmp/a17apex')
-    open(path, 'w').write('\n'.join(out))
-    print('patched', path)
+    return out
+
+
+def add_apex_namespaces(lines, libs):
+    end = lines.index('[vendor]') if '[vendor]' in lines else len(lines)
+    have = set()
+    for line in lines[:end]:
+        if line.startswith('namespace.') and '.isolated =' in line:
+            have.add(line.split('.')[1])
+    extra = []
+    for d in sorted(glob.glob('/apex/com.android.*')):
+        name = d.rsplit('/', 1)[-1]
+        ns = name.replace('.', '_')
+        if ns in have:
+            continue
+        if not (os.path.isdir(d + '/lib64') or os.path.isdir(d + '/javalib')):
+            continue
+        extra.append('namespace.%s.isolated = false' % ns)
+        extra.append('namespace.%s.visible = true' % ns)
+        if os.path.isdir(d + '/lib64'):
+            extra.append('namespace.%s.search.paths = %s/lib64' % (ns, d))
+        extra.append('namespace.%s.permitted.paths = %s' % (ns, d))
+        extra.append('namespace.%s.links = default' % ns)
+        extra.append('namespace.%s.link.default.shared_libs = %s' % (ns, libs))
+    if extra:
+        lines = list(lines)
+        lines[end:end] = extra
+    return lines, len(extra) // 6
+
+
+def main(path):
+    lines = open(path).read().split('\n')
+    libs = shared_libs_value(lines)
+    lines = link_namespaces(lines, libs)
+    lines, added = add_apex_namespaces(lines, libs)
+    open(path, 'w').write('\n'.join(lines))
+    print('patched %s (%d apex namespaces added)' % (path, added))
 
 
 if __name__ == '__main__':
