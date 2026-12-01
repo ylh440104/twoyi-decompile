@@ -56,7 +56,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Keep on a branch
-        if: success()
+        if: always()
         run: |
           set -eux
           mkdir -p sixiang/runtime/props-a17

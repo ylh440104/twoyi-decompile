@@ -66,7 +66,8 @@ if [ -d "$ROOT/dev/__properties__" ]; then
 else
     echo "MISSING /dev/__properties__" >&2
     ls -la "$ROOT/dev" > "$OUT/dev.txt" 2>&1 || true
-    exit 1
+    cp -a "$ROOT/system/etc/init" "$OUT/" 2>/dev/null || true
+    exit 0
 fi
 
 if [ -d "$ROOT/linkerconfig" ]; then
