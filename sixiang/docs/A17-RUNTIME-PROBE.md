@@ -174,3 +174,21 @@ Still blocked: the **17** servicemanager becomes context manager but its
 looper thread disappears after `BC_ENTER_LOOPER`, so it never answers clients.
 The 8.1 servicemanager serves 17 clients, so the next step is to boot
 `zygote`/`system_server` against it while fixing the 17 looper.
+
+Zygote now runs much further: `app_process64 -Xzygote ... --start-system-server`
+initializes ART, loads `libandroid_runtime`/`libnativeloader`, and aborts only
+when `libandroid.so` is preloaded. The current errors, in order:
+
+1. `Failed to read /system/etc/public.libraries.txt` (fixed by extracting
+   `/system/etc` from `system.img`);
+2. `Failed to get system namespace for loading libandroid.so` (fixed by
+   forwarding `android_get_exported_namespace` to `libdl_android.so` and
+   generating `/linkerconfig/ld.config.txt` with `linkerconfig --target`);
+3. `TLS symbol "" in dlopened .../libc.so referenced from .../libc.so`: the
+   linker sees `/system/lib64/libc.so` and
+   `/apex/com.android.runtime/lib64/bionic/libc.so` as two copies. On a device
+   `/system/lib64/libc.so` is a symlink into the runtime APEX; do the same
+   (and patch that one libc with `patch_a17_libc.py`).
+
+After fixing the libc alias the next expected gaps are property writes
+(`servicemanager.ready`, `sys.boot_completed`), then SurfaceFlinger.

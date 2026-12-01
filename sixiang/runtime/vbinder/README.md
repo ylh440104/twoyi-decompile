@@ -70,3 +70,16 @@ disappears instead of blocking on the driver.  The 8.1 servicemanager is a
 working context manager for 17 clients, so booting the 17 framework can use it
 while that thread issue is fixed.  Next: boot `zygote`/`system_server` with the
 shim and the 8.1 service manager.
+
+## Zygote probe
+
+`app_process64 -Xzygote ... --start-system-server` now boots ART, loads
+`libandroid_runtime` and reaches `libnativeloader` before aborting.  It
+currently dies with a duplicate libc load (`TLS symbol "" in dlopened
+.../libc.so referenced from .../libc.so`) because `/system/lib64/libc.so` is a
+real file here while the linker also loads
+`/apex/com.android.runtime/lib64/bionic/libc.so`.  On a device they are the
+same inode; make `/system/lib64/{libc,libm,libdl,libdl_android}.so` symlinks
+into the runtime APEX (and patch that single libc with
+`patch_a17_libc.py`).  A generated `/linkerconfig/ld.config.txt`
+(`linkerconfig --target`) is required too.
