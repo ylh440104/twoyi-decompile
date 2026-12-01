@@ -1,0 +1,271 @@
+--------- beginning of main
+12-01 15:07:22.275  3675  3675 I SiXiang : onCreate 8ad632f task=9
+12-01 15:07:22.454  3675  3675 I SiXiang : intent: apk=null activity=null second=false
+12-01 15:07:22.454  3675  3733 I SiXiang : SiXiang container v0.4  320x568 @20fps dpi100
+12-01 15:07:22.454  3675  3733 I SiXiang :   device: Google sdk_gphone64_x86_64 / API 33
+12-01 15:07:22.481  3675  3733 I SiXiang : 解包 assets/guest.zip
+12-01 15:07:24.224  3675  3733 I SiXiang :   解包耗时: 1743 ms
+12-01 15:07:24.225  3675  3733 I SiXiang :   toybox: 510440 B
+12-01 15:07:24.225  3675  3733 I SiXiang :   loader: /data/app/~~-DnxTZ9wBCC_n6XcnV0DXg==/io.sixiang-FWR3lpFIviI7pJ2DlVcCBg==/lib/x86_64/libmini_loader.so
+12-01 15:07:24.225  3675  3733 I SiXiang : 画面通道（socket + memfd）
+12-01 15:07:24.292  3675  3733 I SiXiang : binder raw: 已打开并 mmap
+12-01 15:07:24.315  3675  3675 I SiXiang : view: s=1.928 l=231 t=264
+12-01 15:07:24.365  3675  3733 I SiXiang :   init: 60104 B · 320x568 · dpi 100
+12-01 15:07:24.365  3675  3733 I SiXiang : 容器 shell（sx sh → 真 toybox sh）
+12-01 15:07:24.365  3675  3733 I SiXiang : guest 程序
+12-01 15:07:24.365  3675  3733 I SiXiang : $ toybox uname -a
+12-01 15:07:24.465  3675  3733 I SiXiang :   mini_loader: interp mode
+12-01 15:07:24.465  3675  3733 I SiXiang :     program  /data/user/0/io.sixiang/files/guest/system/bin/toybox
+12-01 15:07:24.465  3675  3733 I SiXiang :              base=0x7e1d78b6a000 entry=0x7e1d78b99dc0 phdr=0x7e1d78b6a040
+12-01 15:07:24.465  3675  3733 I SiXiang :     linker   /data/user/0/io.sixiang/files/guest/system/bin/linker64
+12-01 15:07:24.465  3675  3733 I SiXiang :              base=0x7e1d78872000 entry=0x7e1d788d64b0
+12-01 15:07:24.481  3675  3778 I SiXiang :   init| mini_loader: interp mode
+12-01 15:07:24.481  3675  3778 I SiXiang :   init|   program  /data/user/0/io.sixiang/files/guest/sx
+12-01 15:07:24.481  3675  3778 I SiXiang :   init|            base=0x7674a588f000 entry=0x7674a58915a0 phdr=0x7674a588f040
+12-01 15:07:24.481  3675  3778 I SiXiang :   init|   linker   /data/user/0/io.sixiang/files/guest/system/bin/linker64
+12-01 15:07:24.481  3675  3778 I SiXiang :   init|            base=0x7674a5597000 entry=0x7674a55fb4b0
+12-01 15:07:24.665  3675  3778 I SiXiang :   init| init: property ro.boot.state=booting
+12-01 15:07:24.665  3675  3778 I SiXiang :   init| init: SiXiang guest init pid=3776 root=/data/user/0/io.sixiang/files/guest
+12-01 15:07:24.665  3675  3778 I SiXiang :   init| init: property ro.sixiang.version=2
+12-01 15:07:24.667  3675  3778 I SiXiang :   init| init: property ro.sixiang.density=100
+12-01 15:07:24.741  3675  3778 I SiXiang :   init| init: rc: service wms -> /data/user/0/io.sixiang/files/guest/sx wms
+12-01 15:07:24.741  3675  3778 I SiXiang :   init| init: rc: service sm -> /data/user/0/io.sixiang/files/guest/sx sm
+12-01 15:07:24.741  3675  3778 I SiXiang :   init| init: rc: service sh -> /data/user/0/io.sixiang/files/guest/sx sh
+12-01 15:07:24.742  3675  3778 I SiXiang :   init| init: started wms pid=3787 (/data/user/0/io.sixiang/files/guest/sx wms)
+12-01 15:07:24.832  3675  3778 I SiXiang :   init| init: started sm pid=3788 (/data/user/0/io.sixiang/files/guest/sx sm)
+12-01 15:07:24.855  3675  3778 I SiXiang :   init| init: started sh pid=3789 (/data/user/0/io.sixiang/files/guest/sx sh)
+12-01 15:07:24.856  3675  3778 I SiXiang :   init| init: property ro.boot.state=running
+12-01 15:07:24.856  3675  3778 I SiXiang :   init| init: boot complete (3 services)
+12-01 15:07:24.951  3675  3778 I SiXiang :   init| sh: ready (root=/data/user/0/io.sixiang/files/guest pid=3789 shell=3790)
+12-01 15:07:25.026  3675  3780 I SiXiang :   容器 shell: 已接入 sixiang-wm-25710f-sh（真 toybox sh）
+12-01 15:07:25.026  3675  3778 I SiXiang :   init| sh: terminal attached
+12-01 15:07:25.064  3675  3733 I SiXiang :   Linux localhost 5.15.119-android13-8-00034-gd34029c8258b-ab10871489 #1 SMP PREEMPT Wed Sep 27 18:42:24 UTC 2023 x86_64 Toybox
+12-01 15:07:25.085  3675  3778 I SiXiang :   init| sm: ready @sixiang-sm pid=3788
+12-01 15:07:25.106  3675  3733 I SiXiang :   -> exit=0 (6 lines)
+12-01 15:07:25.106  3675  3733 I SiXiang : $ toybox id
+12-01 15:07:25.152  3675  3778 I SiXiang :   init| sm: add wms pid=3787 (1 services)
+12-01 15:07:25.153  3675  3778 I SiXiang :   init| wms: sm: registered wms -> ok
+12-01 15:07:25.153  3675  3770 I SiXiang :   ctl: guest pid=3787 320x568
+12-01 15:07:25.153  3675  3770 I SiXiang :   ctl: 建好 2 个缓冲，每个 727040 B
+12-01 15:07:25.153  3675  3770 I SiXiang : binder: 打开 /dev/binder 成功（probe）
+12-01 15:07:25.153  3675  3778 I SiXiang :   init| wms: up 320x568 dpi=100 tiles=69x77 labels=16 applets=16 pid=3787 wm=sixiang-wm-25710f
+12-01 15:07:25.153  3675  3770 I SiXiang :   ctl: guest 已挂上 slot 0（1/2）
+12-01 15:07:25.153  3675  3770 I SiXiang :   ctl: guest 已挂上 slot 1（2/2）
+12-01 15:07:25.154  3675  3770 I SiXiang : 系统: 1 个服务 / 0 条属性
+12-01 15:07:25.154  3675  3778 I SiXiang :   init| wms: service table: 1 entries
+12-01 15:07:25.154  3675  3770 I SiXiang : 系统: 1 个服务 / 3 条属性
+12-01 15:07:25.154  3675  3778 I SiXiang :   init| wms: properties: 3
+12-01 15:07:25.154  3675  3778 I SiXiang :   init| wms: binder fd=5 ioctl rc=0 errno=0 version=8
+12-01 15:07:25.166  3675  3778 I SiXiang :   init| sx: binder txn rc=0 errno=0 w=68/68 r=12
+12-01 15:07:25.166  3675  3778 I SiXiang :   init| sx: binder reply failed cmd=0x7205
+12-01 15:07:25.166  3675  3778 I SiXiang :   init| wms: binder: probe 65535 sent (64 B parcel)
+12-01 15:07:25.167  3675  3778 I SiXiang :   init| wms: binder: probe checkService sent (88 B parcel)
+12-01 15:07:25.167  3675  3778 I SiXiang :   init| wms: binder: probe listServices sent (68 B parcel)
+12-01 15:07:25.167  3675  3778 I SiXiang :   init| wms: text=READY
+12-01 15:07:25.167  3675  3770 I SiXiang : relay: getService("activity") -> 有句柄
+12-01 15:07:25.169  3675  3770 I SiXiang :   ctl: 第一帧（slot 0）
+12-01 15:07:25.169  3675  3770 I SiXiang :   PASS 已连接 guest 画面（socket + memfd）
+12-01 15:07:25.169  3675  3778 I SiXiang :   init| wms: frame 0 slot=0 windows=0 focus=-1
+12-01 15:07:25.179  3675  3794 I SiXiang : btxn sm #65535 -> 4 B
+12-01 15:07:25.182  3675  3796 I SiXiang : btxn sm #4 -> 4 B
+12-01 15:07:25.182  3675  3795 I SiXiang : btxn sm #2 -> 4 B
+12-01 15:07:25.223  3675  3778 I SiXiang :   init| wms: binder relay: 4 B 回报（首字节 b6 ff ff ff）
+12-01 15:07:25.223  3675  3778 I SiXiang :   init| wms: binder: UNKNOWN_TRANSACTION —— parcel 已到真实 servicemanager
+12-01 15:07:25.223  3675  3778 I SiXiang :   init| wms: binder relay: 4 B 回报（首字节 01 00 00 80）
+12-01 15:07:25.223  3675  3778 I SiXiang :   init| wms: binder: BAD_TYPE —— 真实节点拒了我们的 AIDL 信封
+12-01 15:07:25.223  3675  3778 I SiXiang :   init| wms: binder relay: 4 B 回报（首字节 01 00 00 80）
+12-01 15:07:25.223  3675  3778 I SiXiang :   init| wms: binder: BAD_TYPE —— 真实节点拒了我们的 AIDL 信封
+12-01 15:07:25.228  3675  3733 I SiXiang :   mini_loader: interp mode
+12-01 15:07:25.228  3675  3733 I SiXiang :     program  /data/user/0/io.sixiang/files/guest/system/bin/toybox
+12-01 15:07:25.228  3675  3733 I SiXiang :              base=0x78f6f1332000 entry=0x78f6f1361dc0 phdr=0x78f6f1332040
+12-01 15:07:25.228  3675  3733 I SiXiang :     linker   /data/user/0/io.sixiang/files/guest/system/bin/linker64
+12-01 15:07:25.228  3675  3733 I SiXiang :              base=0x78f6f103a000 entry=0x78f6f109e4b0
+12-01 15:07:25.290  3675  3733 I SiXiang :   uid=10174(u0_a174) gid=10174(u0_a174) groups=10174(u0_a174),9997(everybody),20174(u0_a174_cache),50174(all_a174) context=u:r:untrusted_app_27:s0:c174,c256,c512,c768
+12-01 15:07:25.291  3675  3733 I SiXiang :   -> exit=0 (6 lines)
+12-01 15:07:25.291  3675  3733 I SiXiang : == guest 程序已在本 app 内运行 ==
+12-01 15:07:27.927  3675  3778 I SiXiang :   init| wms: frame 50 slot=0 windows=0 focus=-1
+12-01 15:07:30.729  3675  3778 I SiXiang :   init| wms: frame 100 slot=0 windows=0 focus=-1
+12-01 15:07:33.408  3675  3778 I SiXiang :   init| wms: frame 150 slot=0 windows=0 focus=-1
+12-01 15:07:36.126  3675  3778 I SiXiang :   init| wms: frame 200 slot=0 windows=0 focus=-1
+12-01 15:07:38.868  3675  3778 I SiXiang :   init| wms: started window app 0 pid=4107
+12-01 15:07:38.868  3675  3778 I SiXiang :   init| wms: tile 0 -> window app 0
+12-01 15:07:38.870  3675  3778 I SiXiang :   init| wms: frame 250 slot=0 windows=0 focus=-1
+12-01 15:07:38.887  3675  3770 I SiXiang : tap -> 图标 0 · 窗口应用 win clock（guest 进程，自己的 surface）
+12-01 15:07:38.927  3675  3675 I SiXiang : view: s=1.762 l=258 t=264
+12-01 15:07:38.989  3675  3778 I SiXiang :   init| app: window 'CLOCK' 200x120 pid=4107
+12-01 15:07:38.989  3675  3778 I SiXiang :   init| wms: client connected on slot 0
+12-01 15:07:38.989  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:38.989  3675  3778 I SiXiang :   init| wms: window 0 'CLOCK' 200x120 pid=4107 at 26,50
+12-01 15:07:41.600  3675  3778 I SiXiang :   init| wms: frame 300 slot=0 windows=1 focus=0
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| app: CLOCK touch 67,58
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| app: CLOCK touch 67,58
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| app: CLOCK touch 67,58
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| app: CLOCK touch 67,58
+12-01 15:07:44.322  3675  3778 I SiXiang :   init| wms: frame 350 slot=0 windows=1 focus=0
+12-01 15:07:45.780  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:45.780  3675  3778 I SiXiang :   init| wms: drag start window 0 'CLOCK'
+12-01 15:07:46.277  3675  3778 I SiXiang :   init| wms: window 0 'CLOCK' moved to 26,153
+12-01 15:07:47.095  3675  3778 I SiXiang :   init| wms: frame 400 slot=0 windows=1 focus=0
+12-01 15:07:48.502  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:48.506  3675  3778 I SiXiang :   init| wms: drag start window 0 'CLOCK'
+12-01 15:07:48.554  3675  3778 I SiXiang :   init| wms: window 0 'CLOCK' moved to 26,153
+12-01 15:07:48.559  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:48.559  3675  3778 I SiXiang :   init| wms: window 0 'CLOCK' closed (close box)
+12-01 15:07:48.559  3675  3778 I SiXiang :   init| app: CLOCK closed by the window server
+12-01 15:07:50.026  3675  3778 I SiXiang :   init| wms: frame 450 slot=0 windows=0 focus=-1
+12-01 15:07:50.745  3675  3778 I SiXiang :   init| wms: started window app 1 pid=4486
+12-01 15:07:50.745  3675  3778 I SiXiang :   init| wms: tile 1 -> window app 1
+12-01 15:07:50.745  3675  3770 I SiXiang : tap -> 图标 1 · 窗口应用 win paint（guest 进程，自己的 surface）
+12-01 15:07:50.958  3675  3778 I SiXiang :   init| app: window 'PAINT' 236x150 pid=4486
+12-01 15:07:51.015  3675  3778 I SiXiang :   init| wms: client connected on slot 0
+12-01 15:07:51.015  3675  3778 I SiXiang :   init| wms: focus window 0 'PAINT'
+12-01 15:07:51.015  3675  3778 I SiXiang :   init| wms: window 0 'PAINT' 236x150 pid=4486 at 26,50
+12-01 15:07:52.976  3675  3778 I SiXiang :   init| wms: frame 500 slot=0 windows=1 focus=0
+12-01 15:07:55.898  3675  3778 I SiXiang :   init| wms: frame 550 slot=0 windows=1 focus=0
+12-01 15:07:58.609  3675  3778 I SiXiang :   init| wms: frame 600 slot=0 windows=1 focus=0
+12-01 15:08:01.238  3675  3778 I SiXiang :   init| wms: frame 650 slot=0 windows=1 focus=0
+12-01 15:08:03.935  3675  3778 I SiXiang :   init| wms: frame 700 slot=0 windows=1 focus=0
+12-01 15:08:06.640  3675  3778 I SiXiang :   init| wms: frame 750 slot=0 windows=1 focus=0
+12-01 15:08:09.256  3675  3778 I SiXiang :   init| wms: frame 800 slot=0 windows=1 focus=0
+12-01 15:08:10.747  3675  3675 I SiXiang : onNewIntent 8ad632f
+12-01 15:08:10.755  3675  3675 I SiXiang : guest step: package
+12-01 15:08:10.768  3675  3675 I SiXiang : guest step: package ok io.sixiang.sample
+12-01 15:08:10.772  3675  3675 I SiXiang : guest step: classloader
+12-01 15:08:10.772  3675  3675 I SiXiang : guest step: framework resources
+12-01 15:08:10.772  3675  3675 I SiXiang : guest step: resources
+12-01 15:08:10.793  3675  3675 I SiXiang : guest step: context
+12-01 15:08:10.794  3675  3675 I SiXiang : guest step: application
+12-01 15:08:10.799  3675  3675 I SiXiang : guest step: fields
+12-01 15:08:10.802  3675  3675 I SiXiang : guest step: window
+12-01 15:08:10.802  3675  3675 I SiXiang : guest step: fragments attached
+12-01 15:08:10.817  3675  3675 I SiXiang : GuestSample PM OK io.sixiang.sample label=Guest Sample launch=true listed=true
+12-01 15:08:10.817  3675  3675 I SiXiang : guest step: guest onCreate
+12-01 15:08:10.819  3675  3675 I SiXiang : guest step: content added
+12-01 15:08:10.819  3675  3675 I SiXiang : guest started: io.sixiang.sample/io.sixiang.sample.MainActivity
+12-01 15:08:10.819  3675  3675 I SiXiang : guest app: sample / null
+12-01 15:08:11.935  3675  3778 I SiXiang :   init| wms: frame 850 slot=0 windows=1 focus=0
+12-01 15:08:14.546  3675  3778 I SiXiang :   init| wms: frame 900 slot=0 windows=1 focus=0
+12-01 15:08:17.318  3675  3778 I SiXiang :   init| wms: frame 950 slot=0 windows=1 focus=0
+12-01 15:08:19.163  3675  3675 I SiXiang : 应用列表: 1 个
+12-01 15:08:20.057  3675  3778 I SiXiang :   init| wms: frame 1000 slot=0 windows=1 focus=0
+12-01 15:08:22.281  3675  3675 I SiXiang : 已安装容器应用: Guest Sample
+12-01 15:08:22.288  3675  3675 I SiXiang : 应用列表: 2 个
+12-01 15:08:22.660  3675  3778 I SiXiang :   init| wms: frame 1050 slot=0 windows=1 focus=0
+12-01 15:08:26.863  5433  5433 I SiXiang : onCreate 8ad632f task=12
+12-01 15:08:26.944  5433  5433 I SiXiang : intent: apk=sample activity=null second=true
+12-01 15:08:26.945  5433  5433 I SiXiang : guest step: package
+12-01 15:08:26.971  5433  5433 I SiXiang : guest step: package ok io.sixiang.sample
+12-01 15:08:26.975  5433  5433 I SiXiang : guest step: classloader
+12-01 15:08:26.975  5433  5433 I SiXiang : guest step: framework resources
+12-01 15:08:26.975  5433  5433 I SiXiang : guest step: resources
+12-01 15:08:26.979  5433  5433 I SiXiang : guest step: context
+12-01 15:08:26.981  5433  5433 I SiXiang : guest step: application
+12-01 15:08:26.989  5433  5433 I SiXiang : guest step: fields
+12-01 15:08:26.994  5433  5433 I SiXiang : guest step: window
+12-01 15:08:26.994  5433  5433 I SiXiang : guest step: fragments attached
+12-01 15:08:27.007  5433  5433 I SiXiang : GuestSample PM OK io.sixiang.sample label=Guest Sample launch=true listed=true
+12-01 15:08:27.007  5433  5433 I SiXiang : GuestSample second extra=true
+12-01 15:08:27.007  5433  5433 I SiXiang : parent startActivityFromChild Intent { cmp=io.sixiang.sample/.SecondActivity }
+12-01 15:08:27.007  5433  5433 I SiXiang : startGuestIntent Intent { cmp=io.sixiang.sample/.SecondActivity } pkg=io.sixiang.sample apk=sample
+12-01 15:08:27.007  5433  5433 I SiXiang : GuestSample startActivity returned
+12-01 15:08:27.007  5433  5433 I SiXiang : guest step: guest onCreate
+12-01 15:08:27.010  5433  5433 I SiXiang : guest step: content added
+12-01 15:08:27.010  5433  5433 I SiXiang : guest started: io.sixiang.sample/io.sixiang.sample.MainActivity
+12-01 15:08:27.011  5433  5433 I SiXiang : guest step: fields
+12-01 15:08:27.011  5433  5433 I SiXiang : guest step: window
+12-01 15:08:27.011  5433  5433 I SiXiang : guest step: fragments attached
+12-01 15:08:27.011  5433  5433 I SiXiang : GuestSample SECOND OK
+12-01 15:08:27.019  5433  5433 I SiXiang : guest step: guest onCreate
+12-01 15:08:27.031  5433  5433 I SiXiang : guest step: content added
+12-01 15:08:27.031  5433  5433 I SiXiang : guest started: io.sixiang.sample/io.sixiang.sample.SecondActivity
+12-01 15:08:27.031  5433  5433 I SiXiang : guest app: sample / null
+12-01 15:08:27.031  5433  5466 I SiXiang : SiXiang container v0.4  320x568 @20fps dpi100
+12-01 15:08:27.031  5433  5466 I SiXiang :   device: Google sdk_gphone64_x86_64 / API 33
+12-01 15:08:27.031  5433  5466 I SiXiang :   toybox: 510440 B
+12-01 15:08:27.031  5433  5466 I SiXiang :   loader: /data/app/~~-DnxTZ9wBCC_n6XcnV0DXg==/io.sixiang-FWR3lpFIviI7pJ2DlVcCBg==/lib/x86_64/libmini_loader.so
+12-01 15:08:27.031  5433  5466 I SiXiang : 画面通道（socket + memfd）
+12-01 15:08:27.036  5433  5466 I SiXiang : binder raw: 已打开并 mmap
+12-01 15:08:27.053  5433  5466 I SiXiang :   init: 60104 B · 320x568 · dpi 100
+12-01 15:08:27.053  5433  5466 I SiXiang : 容器 shell（sx sh → 真 toybox sh）
+12-01 15:08:27.053  5433  5466 I SiXiang : guest 程序
+12-01 15:08:27.053  5433  5466 I SiXiang : $ toybox uname -a
+12-01 15:08:27.081  5433  5470 I SiXiang :   init| mini_loader: interp mode
+12-01 15:08:27.081  5433  5470 I SiXiang :   init|   program  /data/user/0/io.sixiang/files/guest/sx
+12-01 15:08:27.081  5433  5470 I SiXiang :   init|            base=0x793ee0049000 entry=0x793ee004b5a0 phdr=0x793ee0049040
+12-01 15:08:27.081  5433  5470 I SiXiang :   init|   linker   /data/user/0/io.sixiang/files/guest/system/bin/linker64
+12-01 15:08:27.081  5433  5470 I SiXiang :   init|            base=0x793edfd51000 entry=0x793edfdb54b0
+12-01 15:08:27.083  5433  5466 I SiXiang :   mini_loader: interp mode
+12-01 15:08:27.083  5433  5466 I SiXiang :     program  /data/user/0/io.sixiang/files/guest/system/bin/toybox
+12-01 15:08:27.083  5433  5466 I SiXiang :              base=0x7b3510c02000 entry=0x7b3510c31dc0 phdr=0x7b3510c02040
+12-01 15:08:27.083  5433  5466 I SiXiang :     linker   /data/user/0/io.sixiang/files/guest/system/bin/linker64
+12-01 15:08:27.083  5433  5466 I SiXiang :              base=0x7b351090a000 entry=0x7b351096e4b0
+12-01 15:08:27.179  5433  5467 I SiXiang :   ctl: guest pid=5478 320x568
+12-01 15:08:27.187  5433  5467 I SiXiang :   ctl: 建好 2 个缓冲，每个 727040 B
+12-01 15:08:27.188  5433  5467 I SiXiang : binder: 打开 /dev/binder 成功（probe）
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: property ro.boot.state=booting
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: SiXiang guest init pid=5468 root=/data/user/0/io.sixiang/files/guest
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: property ro.sixiang.version=2
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: property ro.sixiang.density=100
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: rc: service wms -> /data/user/0/io.sixiang/files/guest/sx wms
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: rc: service sm -> /data/user/0/io.sixiang/files/guest/sx sm
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: rc: service sh -> /data/user/0/io.sixiang/files/guest/sx sh
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: started wms pid=5478 (/data/user/0/io.sixiang/files/guest/sx wms)
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: started sm pid=5479 (/data/user/0/io.sixiang/files/guest/sx sm)
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: started sh pid=5480 (/data/user/0/io.sixiang/files/guest/sx sh)
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: property ro.boot.state=running
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| init: boot complete (3 services)
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| sm: ready @sixiang-sm pid=5479
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| sh: ready (root=/data/user/0/io.sixiang/files/guest pid=5480 shell=5482)
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| sm: add wms pid=5478 (1 services)
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| wms: sm: registered wms -> ok
+12-01 15:08:27.206  5433  5470 I SiXiang :   init| wms: up 320x568 dpi=100 tiles=69x77 labels=16 applets=16 pid=5478 wm=sixiang-wm-266627
+12-01 15:08:27.230  5433  5467 I SiXiang :   ctl: guest 已挂上 slot 0（1/2）
+12-01 15:08:27.230  5433  5467 I SiXiang :   ctl: guest 已挂上 slot 1（2/2）
+12-01 15:08:27.236  5433  5470 I SiXiang :   init| wms: service table: 1 entries
+12-01 15:08:27.236  5433  5470 I SiXiang :   init| wms: properties: 3
+12-01 15:08:27.236  5433  5470 I SiXiang :   init| wms: binder fd=5 ioctl rc=0 errno=0 version=8
+12-01 15:08:27.236  5433  5467 I SiXiang : 系统: 1 个服务 / 0 条属性
+12-01 15:08:27.237  5433  5467 I SiXiang : 系统: 1 个服务 / 3 条属性
+12-01 15:08:27.240  5433  5470 I SiXiang :   init| sx: binder txn rc=0 errno=0 w=68/68 r=12
+12-01 15:08:27.240  5433  5470 I SiXiang :   init| sx: binder reply failed cmd=0x7205
+12-01 15:08:27.240  5433  5470 I SiXiang :   init| wms: binder: probe 65535 sent (64 B parcel)
+12-01 15:08:27.241  5433  5470 I SiXiang :   init| wms: binder: probe checkService sent (88 B parcel)
+12-01 15:08:27.241  5433  5470 I SiXiang :   init| wms: binder: probe listServices sent (68 B parcel)
+12-01 15:08:27.241  5433  5470 I SiXiang :   init| wms: text=READY
+12-01 15:08:27.247  5433  5467 I SiXiang : relay: getService("activity") -> 有句柄
+12-01 15:08:27.253  5433  5467 I SiXiang :   ctl: 第一帧（slot 0）
+12-01 15:08:27.253  5433  5467 I SiXiang :   PASS 已连接 guest 画面（socket + memfd）
+12-01 15:08:27.253  5433  5486 I SiXiang : btxn sm #4 -> 4 B
+12-01 15:08:27.254  5433  5485 I SiXiang : btxn sm #2 -> 4 B
+12-01 15:08:27.257  5433  5484 I SiXiang : btxn sm #65535 -> 4 B
+12-01 15:08:27.260  5433  5472 I SiXiang :   容器 shell: 已接入 sixiang-wm-266627-sh（真 toybox sh）
+12-01 15:08:27.260  5433  5470 I SiXiang :   init| sh: terminal attached
+12-01 15:08:27.266  5433  5466 I SiXiang :   Linux localhost 5.15.119-android13-8-00034-gd34029c8258b-ab10871489 #1 SMP PREEMPT Wed Sep 27 18:42:24 UTC 2023 x86_64 Toybox
+12-01 15:08:27.269  5433  5466 I SiXiang :   -> exit=0 (6 lines)
+12-01 15:08:27.269  5433  5466 I SiXiang : $ toybox id
+12-01 15:08:27.293  5433  5466 I SiXiang :   mini_loader: interp mode
+12-01 15:08:27.294  5433  5466 I SiXiang :     program  /data/user/0/io.sixiang/files/guest/system/bin/toybox
+12-01 15:08:27.294  5433  5466 I SiXiang :              base=0x7af2f6870000 entry=0x7af2f689fdc0 phdr=0x7af2f6870040
+12-01 15:08:27.294  5433  5466 I SiXiang :     linker   /data/user/0/io.sixiang/files/guest/system/bin/linker64
+12-01 15:08:27.294  5433  5466 I SiXiang :              base=0x7af2f6578000 entry=0x7af2f65dc4b0
+12-01 15:08:27.338  5433  5470 I SiXiang :   init| wms: binder relay: 4 B 回报（首字节 01 00 00 80）
+12-01 15:08:27.338  5433  5470 I SiXiang :   init| wms: binder: BAD_TYPE —— 真实节点拒了我们的 AIDL 信封
+12-01 15:08:27.338  5433  5470 I SiXiang :   init| wms: binder relay: 4 B 回报（首字节 01 00 00 80）
+12-01 15:08:27.338  5433  5470 I SiXiang :   init| wms: binder: BAD_TYPE —— 真实节点拒了我们的 AIDL 信封
+12-01 15:08:27.338  5433  5470 I SiXiang :   init| wms: binder relay: 4 B 回报（首字节 b6 ff ff ff）
+12-01 15:08:27.338  5433  5470 I SiXiang :   init| wms: binder: UNKNOWN_TRANSACTION —— parcel 已到真实 servicemanager
+12-01 15:08:27.357  5433  5466 I SiXiang :   uid=10174(u0_a174) gid=10174(u0_a174) groups=10174(u0_a174),9997(everybody),20174(u0_a174_cache),50174(all_a174) context=u:r:untrusted_app_27:s0:c174,c256,c512,c768
+12-01 15:08:27.359  5433  5466 I SiXiang :   -> exit=0 (6 lines)
+12-01 15:08:27.359  5433  5466 I SiXiang : == guest 程序已在本 app 内运行 ==
+12-01 15:08:28.566  5433  5433 I SiXiang : view: s=1.928 l=231 t=264
+12-01 15:08:30.109  5433  5470 I SiXiang :   init| wms: frame 50 slot=1 windows=0 focus=-1
+12-01 15:08:32.696  5433  5470 I SiXiang :   init| wms: frame 100 slot=1 windows=0 focus=-1
+12-01 15:08:34.562  5433  5433 I SiXiang : host back layer=0 rt=true
+12-01 15:08:34.562  5433  5433 I SiXiang : guest back stack=2 top=io.sixiang.sample.SecondActivity
+12-01 15:08:34.562  5433  5433 I SiXiang : finishTop size=2 top=io.sixiang.sample.SecondActivity
+12-01 15:08:34.565  5433  5433 I SiXiang : guest resumed: io.sixiang.sample.MainActivity
+12-01 15:08:35.427  5433  5470 I SiXiang :   init| wms: frame 150 slot=1 windows=0 focus=-1
+12-01 15:08:38.173  5433  5470 I SiXiang :   init| wms: frame 200 slot=1 windows=0 focus=-1
+12-01 15:08:40.968  5433  5470 I SiXiang :   init| wms: frame 250 slot=1 windows=0 focus=-1

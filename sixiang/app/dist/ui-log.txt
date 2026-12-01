@@ -5,114 +5,221 @@ abi     : x86_64
 kernel  : 5.15.119-android13-8-00034-gd34029c8258b-ab10871489
 
 == pull an x86_64 guest out of this emulator ==
-adb: error: failed to stat remote object '/system/bin/toybox': Permission denied
-!! cannot pull /system/bin/toybox
-/system/bin/linker64: 1 file pulled, 0 skipped. 17.9 MB/s (1738864 bytes in 0.092s)
-/system/lib64/ld-android.so: 1 file pulled, 0 skipped. 0.1 MB/s (3360 bytes in 0.044s)
-/system/lib64/libc.so: 1 file pulled, 0 skipped. 5.7 MB/s (1023864 bytes in 0.170s)
-/system/lib64/libm.so: 1 file pulled, 0 skipped. 3.3 MB/s (324376 bytes in 0.093s)
-/system/lib64/libdl.so: 1 file pulled, 0 skipped. 9.0 MB/s (5536 bytes in 0.001s)
-/system/lib64/liblog.so: 1 file pulled, 0 skipped. 52.4 MB/s (62840 bytes in 0.001s)
-/system/lib64/libz.so: 1 file pulled, 0 skipped. 2.4 MB/s (106160 bytes in 0.042s)
-/system/lib64/libc++.so: 1 file pulled, 0 skipped. 3.4 MB/s (678168 bytes in 0.188s)
-/system/lib64/libcrypto.so: 1 file pulled, 0 skipped. 123.7 MB/s (1611632 bytes in 0.012s)
-/system/lib64/libssl.so: 1 file pulled, 0 skipped. 88.6 MB/s (426040 bytes in 0.005s)
-/system/lib64/libselinux.so: 1 file pulled, 0 skipped. 34.5 MB/s (107432 bytes in 0.003s)
-/system/lib64/libpackagelistparser.so: 1 file pulled, 0 skipped. 0.1 MB/s (6376 bytes in 0.042s)
-/system/lib64/libpcre2.so: 1 file pulled, 0 skipped. 75.1 MB/s (397024 bytes in 0.005s)
-/system/lib64/libbase.so: 1 file pulled, 0 skipped. 102.5 MB/s (263896 bytes in 0.002s)
-/system/lib64/libutils.so: 1 file pulled, 0 skipped. 100.0 MB/s (119024 bytes in 0.001s)
-/system/lib64/libcutils.so: 1 file pulled, 0 skipped. 30.4 MB/s (88928 bytes in 0.003s)
-/system/lib64/libbinder.so: 1 file pulled, 0 skipped. 17.9 MB/s (868768 bytes in 0.046s)
-/system/lib64/libui.so: 1 file pulled, 0 skipped. 7.7 MB/s (366648 bytes in 0.045s)
-/system/lib64/libhardware.so: 1 file pulled, 0 skipped. 0.2 MB/s (7352 bytes in 0.042s)
-/system/lib64/libsync.so: 1 file pulled, 0 skipped. 0.2 MB/s (7240 bytes in 0.042s)
-/system/lib64/libprocessgroup.so: 1 file pulled, 0 skipped. 8.1 MB/s (372568 bytes in 0.044s)
-/system/lib64/libnetd_client.so: 1 file pulled, 0 skipped. 0.7 MB/s (31544 bytes in 0.041s)
+$ ls -l /system/bin/toybox*
+-rwxr-xr-x 1 root shell 510440 2024-09-09 22:46 /system/bin/toybox
+  catted /system/bin/toybox (510440 bytes)
+  guest program: /system/bin/toybox
+  pulled /system/bin/sh (331040 bytes)
+  pulled /system/bin/linker64 (1738864 bytes)
+/system/lib64/ld-android.so: 1 file pulled, 0 skipped. 0.2 MB/s (3360 bytes in 0.014s)
+/system/lib64/libc.so: 1 file pulled, 0 skipped. 36.5 MB/s (1023864 bytes in 0.027s)
+/system/lib64/libm.so: 1 file pulled, 0 skipped. 30.8 MB/s (324376 bytes in 0.010s)
+/system/lib64/libdl.so: 1 file pulled, 0 skipped. 0.1 MB/s (5536 bytes in 0.041s)
+/system/lib64/liblog.so: 1 file pulled, 0 skipped. 18.5 MB/s (62840 bytes in 0.003s)
+/system/lib64/libz.so: 1 file pulled, 0 skipped. 39.9 MB/s (106160 bytes in 0.003s)
+/system/lib64/libc++.so: 1 file pulled, 0 skipped. 78.9 MB/s (678168 bytes in 0.008s)
+/system/lib64/libcrypto.so: 1 file pulled, 0 skipped. 100.8 MB/s (1611632 bytes in 0.015s)
+/system/lib64/libssl.so: 1 file pulled, 0 skipped. 44.4 MB/s (426040 bytes in 0.009s)
+/system/lib64/libselinux.so: 1 file pulled, 0 skipped. 11.1 MB/s (107432 bytes in 0.009s)
+/system/lib64/libpackagelistparser.so: 1 file pulled, 0 skipped. 0.8 MB/s (6376 bytes in 0.007s)
+/system/lib64/libpcre2.so: 1 file pulled, 0 skipped. 3.1 MB/s (397024 bytes in 0.124s)
+/system/lib64/libbase.so: 1 file pulled, 0 skipped. 62.6 MB/s (263896 bytes in 0.004s)
+/system/lib64/libutils.so: 1 file pulled, 0 skipped. 55.7 MB/s (119024 bytes in 0.002s)
+/system/lib64/libcutils.so: 1 file pulled, 0 skipped. 20.1 MB/s (88928 bytes in 0.004s)
+/system/lib64/libbinder.so: 1 file pulled, 0 skipped. 13.5 MB/s (868768 bytes in 0.061s)
+/system/lib64/libui.so: 1 file pulled, 0 skipped. 65.0 MB/s (366648 bytes in 0.005s)
+/system/lib64/libhardware.so: 1 file pulled, 0 skipped. 0.2 MB/s (7352 bytes in 0.046s)
+/system/lib64/libsync.so: 1 file pulled, 0 skipped. 0.2 MB/s (7240 bytes in 0.044s)
+/system/lib64/libprocessgroup.so: 1 file pulled, 0 skipped. 65.0 MB/s (372568 bytes in 0.005s)
+/system/lib64/libnetd_client.so: 1 file pulled, 0 skipped. 0.7 MB/s (31544 bytes in 0.042s)
 
 guest files:
-/tmp/tmp.KopYEG9Pos/system/bin:
-total 1700
--rw-r--r-- 1 runner runner 1738864 Nov 28 15:07 linker64
+/tmp/tmp.ZWakGMnxQ1/system/bin:
+total 2524
+-rw-r--r-- 1 runner runner 1738864 Dec  1 15:06 linker64
+-rw-r--r-- 1 runner runner  331040 Dec  1 15:06 sh
+-rw-r--r-- 1 runner runner  510440 Dec  1 15:06 toybox
 
-/tmp/tmp.KopYEG9Pos/system/lib64:
+/tmp/tmp.ZWakGMnxQ1/system/lib64:
 total 6756
--rw-r--r-- 1 runner runner    3360 Nov 28 15:07 ld-android.so
--rw-r--r-- 1 runner runner  263896 Nov 28 15:07 libbase.so
--rw-r--r-- 1 runner runner  868768 Nov 28 15:07 libbinder.so
--rw-r--r-- 1 runner runner  678168 Nov 28 15:07 libc++.so
--rw-r--r-- 1 runner runner 1023864 Nov 28 15:07 libc.so
--rw-r--r-- 1 runner runner 1611632 Nov 28 15:07 libcrypto.so
--rw-r--r-- 1 runner runner   88928 Nov 28 15:07 libcutils.so
--rw-r--r-- 1 runner runner    5536 Nov 28 15:07 libdl.so
--rw-r--r-- 1 runner runner    7352 Nov 28 15:07 libhardware.so
--rw-r--r-- 1 runner runner   62840 Nov 28 15:07 liblog.so
--rw-r--r-- 1 runner runner  324376 Nov 28 15:07 libm.so
--rw-r--r-- 1 runner runner   31544 Nov 28 15:07 libnetd_client.so
--rw-r--r-- 1 runner runner    6376 Nov 28 15:07 libpackagelistparser.so
--rw-r--r-- 1 runner runner  397024 Nov 28 15:07 libpcre2.so
--rw-r--r-- 1 runner runner  372568 Nov 28 15:07 libprocessgroup.so
--rw-r--r-- 1 runner runner  107432 Nov 28 15:07 libselinux.so
--rw-r--r-- 1 runner runner  426040 Nov 28 15:07 libssl.so
--rw-r--r-- 1 runner runner    7240 Nov 28 15:07 libsync.so
--rw-r--r-- 1 runner runner  366648 Nov 28 15:07 libui.so
--rw-r--r-- 1 runner runner  119024 Nov 28 15:07 libutils.so
--rw-r--r-- 1 runner runner  106160 Nov 28 15:07 libz.so
-bundle: 3765828 bytes
+-rw-r--r-- 1 runner runner    3360 Dec  1 15:06 ld-android.so
+-rw-r--r-- 1 runner runner  263896 Dec  1 15:06 libbase.so
+-rw-r--r-- 1 runner runner  868768 Dec  1 15:06 libbinder.so
+-rw-r--r-- 1 runner runner  678168 Dec  1 15:06 libc++.so
+-rw-r--r-- 1 runner runner 1023864 Dec  1 15:06 libc.so
+-rw-r--r-- 1 runner runner 1611632 Dec  1 15:06 libcrypto.so
+-rw-r--r-- 1 runner runner   88928 Dec  1 15:06 libcutils.so
+-rw-r--r-- 1 runner runner    5536 Dec  1 15:06 libdl.so
+-rw-r--r-- 1 runner runner    7352 Dec  1 15:07 libhardware.so
+-rw-r--r-- 1 runner runner   62840 Dec  1 15:06 liblog.so
+-rw-r--r-- 1 runner runner  324376 Dec  1 15:06 libm.so
+-rw-r--r-- 1 runner runner   31544 Dec  1 15:07 libnetd_client.so
+-rw-r--r-- 1 runner runner    6376 Dec  1 15:06 libpackagelistparser.so
+-rw-r--r-- 1 runner runner  397024 Dec  1 15:06 libpcre2.so
+-rw-r--r-- 1 runner runner  372568 Dec  1 15:07 libprocessgroup.so
+-rw-r--r-- 1 runner runner  107432 Dec  1 15:06 libselinux.so
+-rw-r--r-- 1 runner runner  426040 Dec  1 15:06 libssl.so
+-rw-r--r-- 1 runner runner    7240 Dec  1 15:07 libsync.so
+-rw-r--r-- 1 runner runner  366648 Dec  1 15:06 libui.so
+-rw-r--r-- 1 runner runner  119024 Dec  1 15:06 libutils.so
+-rw-r--r-- 1 runner runner  106160 Dec  1 15:06 libz.so
+bundle: 6564758 bytes
+
+== pre-flight: loader + guest as shell, outside the app ==
+sixiang/loader/out/mini_loader_x86_64: 1 file pushed, 0 skipped. 168.0 MB/s (8942696 bytes in 0.051s)
+/tmp/guest-x86_64.zip: 1 file pushed, 0 skipped. 421.4 MB/s (6564758 bytes in 0.015s)
+system/bin:
+total 2536
+-rw-r--r-- 1 shell shell 1738864 2026-12-01 15:07 linker64
+-rw-r--r-- 1 shell shell  331040 2026-12-01 15:07 sh
+-rw-r--r-- 1 shell shell  510440 2026-12-01 15:07 toybox
+
+system/lib64:
+total 6840
+-rw-r--r-- 1 shell shell    3360 2026-12-01 15:07 ld-android.so
+-rw-r--r-- 1 shell shell  263896 2026-12-01 15:07 libbase.so
+-rw-r--r-- 1 shell shell  868768 2026-12-01 15:07 libbinder.so
+-rw-r--r-- 1 shell shell  678168 2026-12-01 15:07 libc++.so
+-rw-r--r-- 1 shell shell 1023864 2026-12-01 15:07 libc.so
+-rw-r--r-- 1 shell shell 1611632 2026-12-01 15:07 libcrypto.so
+-rw-r--r-- 1 shell shell   88928 2026-12-01 15:07 libcutils.so
+-rw-r--r-- 1 shell shell    5536 2026-12-01 15:07 libdl.so
+-rw-r--r-- 1 shell shell    7352 2026-12-01 15:07 libhardware.so
+-rw-r--r-- 1 shell shell   62840 2026-12-01 15:07 liblog.so
+-rw-r--r-- 1 shell shell  324376 2026-12-01 15:07 libm.so
+-rw-r--r-- 1 shell shell   31544 2026-12-01 15:07 libnetd_client.so
+Linux localhost 5.15.119-android13-8-00034-gd34029c8258b-ab10871489 #1 SMP PREEMPT Wed Sep 27 18:42:24 UTC 2023 x86_64 Toybox
+PREFLIGHT_EXIT=0
+mini_loader: interp mode
+  program  system/bin/toybox
+           base=0x792249c4e000 entry=0x792249c7ddc0 phdr=0x792249c4e040
+  linker   system/bin/linker64
+           base=0x792249956000 entry=0x7922499ba4b0
 
 == build an APK that can install here (arm64 + x86_64) ==
 build-tools: /home/runner/android-sdk/build-tools/37.0.0
 platform   : /home/runner/android-sdk/platforms/android-33
 javac      : javac 17.0.21.1
-work: /tmp/tmp.dlpb1HFUlC
+work: /tmp/tmp.4p26Cw37Ao
 
 == javac ==
-  /tmp/tmp.dlpb1HFUlC/classes/io/sixiang/MainActivity$1.class
-  /tmp/tmp.dlpb1HFUlC/classes/io/sixiang/MainActivity.class
-  /tmp/tmp.dlpb1HFUlC/classes/io/sixiang/MainActivity$6.class
-  /tmp/tmp.dlpb1HFUlC/classes/io/sixiang/MainActivity$5.class
-  /tmp/tmp.dlpb1HFUlC/classes/io/sixiang/MainActivity$5$1.class
-  /tmp/tmp.dlpb1HFUlC/classes/io/sixiang/MainActivity$2$1.class
-  /tmp/tmp.dlpb1HFUlC/classes/io/sixiang/MainActivity$1$1.class
-  /tmp/tmp.dlpb1HFUlC/classes/io/sixiang/MainActivity$3.class
-  /tmp/tmp.dlpb1HFUlC/classes/io/sixiang/MainActivity$2.class
-  /tmp/tmp.dlpb1HFUlC/classes/io/sixiang/MainActivity$4.class
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: sixiang/app/src/io/sixiang/GuestPackageManager.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$30.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/AppsActivity$4.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$26.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/AppsActivity$3.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$34.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/AppsActivity$2.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$16.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$31$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$17.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$33.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$19.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestPackageManager.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$13.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestAppRuntime$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$10$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$7.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$21.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestApps.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$25.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestApkLibs.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestAppRuntime$ActivityRecord.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$6.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$12.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$24.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestAppRuntime$GuestContext.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestAppActivity$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestAppRuntime$Pending.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestAppRuntime$GuestParent.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$23.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$5.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$24$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestAppActivity$2.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$TapListener.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$2$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$2.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$22.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$28.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$3.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$27.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$8.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/AppsActivity$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$22$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$29.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/BinderBridge.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/AppsActivity.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$18.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$11.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$FrameView$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$32.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$FrameView.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$10.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestApps$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestAppRuntime.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$15.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestApps$App.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$31.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$34$1.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$4.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$14.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$20.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/MainActivity$9.class
+  /tmp/tmp.4p26Cw37Ao/classes/io/sixiang/GuestAppActivity.class
 
 == d8 (dex) ==
--rw-r--r-- 1 runner runner 14008 Nov 28 15:07 /tmp/tmp.dlpb1HFUlC/classes.dex
+-rw-r--r-- 1 runner runner 94572 Dec  1 15:07 /tmp/tmp.4p26Cw37Ao/classes.dex
 
 == aapt2 ==
 values_strings.arsc.flat
--rw-r--r-- 1 runner runner 1555 Nov 28 15:07 /tmp/tmp.dlpb1HFUlC/base.apk
+-rw-r--r-- 1 runner runner 1635 Dec  1 15:07 /tmp/tmp.4p26Cw37Ao/base.apk
+
+== sample guest APK (runs in GuestAppActivity) ==
+Note: sixiang/guestapp/src/io/sixiang/sample/MainActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+-rw-r--r-- 1 runner runner 16874 Dec  1 15:07 /tmp/tmp.4p26Cw37Ao/stage/assets/sample.apk
 
 == stage payload ==
-/tmp/tmp.dlpb1HFUlC/stage/assets:
-total 3680
--rw-r--r-- 1 runner runner 3765828 Nov 28 15:07 guest.zip
+/tmp/tmp.4p26Cw37Ao/stage/assets:
+total 6492
+-rw-r--r-- 1 runner runner 6564758 Dec  1 15:07 guest.zip
+-rw-r--r-- 1 runner runner   16874 Dec  1 15:07 sample.apk
+-rwxr-xr-x 1 runner runner   60104 Dec  1 15:07 sx
 
-/tmp/tmp.dlpb1HFUlC/stage/lib/arm64-v8a:
-total 660
--rwxr-xr-x 1 runner runner 706544 Nov 28 15:07 libmini_loader.so
+/tmp/tmp.4p26Cw37Ao/stage/lib/arm64-v8a:
+total 872
+-rwxr-xr-x 1 runner runner 892584 Dec  1 15:07 libmini_loader.so
 
-/tmp/tmp.dlpb1HFUlC/stage/lib/x86_64:
-total 780
--rwxr-xr-x 1 runner runner 794952 Nov 28 15:07 libmini_loader.so
+/tmp/tmp.4p26Cw37Ao/stage/lib/x86_64:
+total 8736
+-rwxr-xr-x 1 runner runner 8942696 Dec  1 15:07 libmini_loader.so
+  ndk sysroot: /usr/local/lib/android/sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include
+  binder headers: binder_ibinder.h binder_ibinder_jni.h binder_parcel.h binder_parcel_jni.h binder_status.h 
+  jni: lib/arm64-v8a/libsixiang_binder.so (17200 B)
+  jni: lib/x86_64/libsixiang_binder.so (16344 B)
 
 == assemble ==
-     1988  1980-01-01 00:00   AndroidManifest.xml
-      560  1980-01-01 00:00   resources.arsc
-    14008  2026-11-28 15:07   classes.dex
-        0  2026-11-28 15:07   lib/
-        0  2026-11-28 15:07   lib/arm64-v8a/
-   706544  2026-11-28 15:07   lib/arm64-v8a/libmini_loader.so
-        0  2026-11-28 15:07   lib/x86_64/
-   794952  2026-11-28 15:07   lib/x86_64/libmini_loader.so
-        0  2026-11-28 15:07   assets/
-  3765828  2026-11-28 15:07   assets/guest.zip
+        0  2026-12-01 15:07   lib/arm64-v8a/
+   892584  2026-12-01 15:07   lib/arm64-v8a/libmini_loader.so
+    17200  2026-12-01 15:07   lib/arm64-v8a/libsixiang_binder.so
+        0  2026-12-01 15:07   lib/x86_64/
+  8942696  2026-12-01 15:07   lib/x86_64/libmini_loader.so
+    16344  2026-12-01 15:07   lib/x86_64/libsixiang_binder.so
+        0  2026-12-01 15:07   assets/
+  6564758  2026-12-01 15:07   assets/guest.zip
+    16874  2026-12-01 15:07   assets/sample.apk
+    60104  2026-12-01 15:07   assets/sx
 ---------                     -------
-  5283880                     10 files
+ 16608048                     14 files
   ok: lib/arm64-v8a/libmini_loader.so
   ok: assets/guest.zip
+  ok: assets/sx
+  ok: assets/sample.apk
   ok: classes.dex
 
 == align + sign ==
@@ -121,74 +228,254 @@ V3.0 Signer: certificate SHA-256 digest: 26125d4761c9bc9e1143d90bcf1fd51b398a9ce
 V3.0 Signer: certificate SHA-1 digest: 6d465928339b2db0c2b403794bca95506a721c77
 V3.0 Signer: certificate MD5 digest: ef6fc5e26ec56205a07f38564189ae7a
 signer sha256: certificate SHA-256 digest
--rw-r--r-- 1 runner runner 4.3M Nov 28 15:07 sixiang/app/dist/SiXiang.apk
+-rw-r--r-- 1 runner runner 9.4M Dec  1 15:07 sixiang/app/dist/SiXiang.apk
 
-sha256: b3efec555b0fe3f0f0e936f500e2fadca60d507142e732dde43b30b7527ed5ff
+sha256: 83ef3638c8a8af25a30bebb4b84068be54fa92216953b44c68bfa99a30c8c863
 DONE
-apk: 4444870 bytes
+apk: 9798713 bytes
 
 == install ==
 Performing Streamed Install
 Success
-installed: package:/data/app/~~6AprXbPgA_MMRDHf9-nSAQ==/io.sixiang-nxf_l8o7TVEPJyErprYLAQ==/base.apk
+installed: package:/data/app/~~-DnxTZ9wBCC_n6XcnV0DXg==/io.sixiang-FWR3lpFIviI7pJ2DlVcCBg==/base.apk
 
 == start the activity (this is the whole point) ==
 Starting: Intent { cmp=io.sixiang/.MainActivity }
 Status: ok
 LaunchState: COLD
 Activity: io.sixiang/.MainActivity
-TotalTime: 2198
-WaitTime: 2213
+TotalTime: 3089
+WaitTime: 3105
 Complete
 
+== tap into the guest screen (guest coordinates) ==
+geometry: view: s=1.928 l=231 t=264
+tap guest(44,72) -> device(315,402)
+tap guest(100,100) -> device(423,456)
+geometry before drag: view: s=1.762 l=258 t=264
+swipe guest(30,40)->(30,150) device(310,334)->(310,528)
+tap guest(216,150) -> device(638,528)
+tap guest(121,72) -> device(471,390)
+
 == screenshot ==
-ui.png: 232870 bytes
+ui.png: 214636 bytes
 
 == what is actually on screen ==
-/sdcard/ui.xml: 1 file pulled, 0 skipped. 9.5 MB/s (7283 bytes in 0.001s)
---- ui.txt ---
-SiXiang
-SiXiang
-四象 · Android 17 用户态容器 (v0.1)
-SiXiang v0.1&#10;&#10;[1] 运行环境&#10;  device: Google sdk_gphone64_x86_64&#10;  android: 13 (API 33)&#10;  abi: x86_64&#10;  targetSdk: 28&#10;  filesDir: /data/user/0/io.sixiang/files&#10;  nativeLibraryDir: /data/app/~~6AprXbPgA_MMRDHf9-nSAQ==/io.sixiang-nxf_l8o7TVEPJyErprYLAQ==/lib/x86_64&#10;&#10;[2] guest rootfs&#10;  解包 assets/guest.zip&#10;  解包完成 231 ms&#10;  linker64: 1738864 B&#10;  libc.so: 1023864 B&#10;  toybox: 0 B&#10;&#10;[3] loader&#10;  path: /data/app/~~6AprXbPgA_MMRDHf9-nSAQ==/io.sixiang-nxf_l8o7TVEPJyErprYLAQ==/lib/x86_64/libmini_loader.so&#10;  executable: true&#10;  PASS&#10;&#10;[4] 让 guest 自己的 linker64 启动 toybox&#10;$ toybox uname -a&#10;  -&gt; exit=159 (0 lines)&#10;$ toybox id&#10;  -&gt; exit=159 (0 lines)&#10;$ toybox echo SIXIANG_GUEST_OK&#10;  -&gt; exit=159 (0 lines)&#10;&#10;== 有失败项，看上面的错误行 ==&#10;
-uname -a
-运行
-自检 / 重新启动 GUEST
-清屏
+adb: error: failed to stat remote object '/sdcard/ui.xml': No such file or directory
+
+Starting: Intent { cmp=io.sixiang/.MainActivity (has extras) }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: io.sixiang/.MainActivity
+TotalTime: 0
+WaitTime: 317
+Complete
+ui-guest.png: 63957 bytes
+
+== guest APK crash dump ==
+12-01 15:07:25.223  3675  3778 I SiXiang :   init| wms: binder relay: 4 B 回报（首字节 01 00 00 80）
+12-01 15:07:25.223  3675  3778 I SiXiang :   init| wms: binder: BAD_TYPE —— 真实节点拒了我们的 AIDL 信封
+12-01 15:07:25.223  3675  3778 I SiXiang :   init| wms: binder relay: 4 B 回报（首字节 01 00 00 80）
+12-01 15:07:25.223  3675  3778 I SiXiang :   init| wms: binder: BAD_TYPE —— 真实节点拒了我们的 AIDL 信封
+12-01 15:07:25.228  3675  3733 I SiXiang :   mini_loader: interp mode
+12-01 15:07:25.228  3675  3733 I SiXiang :     program  /data/user/0/io.sixiang/files/guest/system/bin/toybox
+12-01 15:07:25.228  3675  3733 I SiXiang :              base=0x78f6f1332000 entry=0x78f6f1361dc0 phdr=0x78f6f1332040
+12-01 15:07:25.228  3675  3733 I SiXiang :     linker   /data/user/0/io.sixiang/files/guest/system/bin/linker64
+12-01 15:07:25.228  3675  3733 I SiXiang :              base=0x78f6f103a000 entry=0x78f6f109e4b0
+12-01 15:07:25.290  3675  3733 I SiXiang :   uid=10174(u0_a174) gid=10174(u0_a174) groups=10174(u0_a174),9997(everybody),20174(u0_a174_cache),50174(all_a174) context=u:r:untrusted_app_27:s0:c174,c256,c512,c768
+12-01 15:07:25.291  3675  3733 I SiXiang :   -> exit=0 (6 lines)
+12-01 15:07:25.291  3675  3733 I SiXiang : == guest 程序已在本 app 内运行 ==
+12-01 15:07:27.927  3675  3778 I SiXiang :   init| wms: frame 50 slot=0 windows=0 focus=-1
+12-01 15:07:30.729  3675  3778 I SiXiang :   init| wms: frame 100 slot=0 windows=0 focus=-1
+12-01 15:07:33.408  3675  3778 I SiXiang :   init| wms: frame 150 slot=0 windows=0 focus=-1
+12-01 15:07:36.126  3675  3778 I SiXiang :   init| wms: frame 200 slot=0 windows=0 focus=-1
+12-01 15:07:36.911   483   503 W ActivityTaskManager: Force removing ActivityRecord{cca6ccf u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity} t8 f}}: app died, no saved state
+12-01 15:07:38.868  3675  3778 I SiXiang :   init| wms: started window app 0 pid=4107
+12-01 15:07:38.868  3675  3778 I SiXiang :   init| wms: tile 0 -> window app 0
+12-01 15:07:38.870  3675  3778 I SiXiang :   init| wms: frame 250 slot=0 windows=0 focus=-1
+12-01 15:07:38.887  3675  3770 I SiXiang : tap -> 图标 0 · 窗口应用 win clock（guest 进程，自己的 surface）
+12-01 15:07:38.927  3675  3675 I SiXiang : view: s=1.762 l=258 t=264
+12-01 15:07:38.989  3675  3778 I SiXiang :   init| app: window 'CLOCK' 200x120 pid=4107
+12-01 15:07:38.989  3675  3778 I SiXiang :   init| wms: client connected on slot 0
+12-01 15:07:38.989  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:38.989  3675  3778 I SiXiang :   init| wms: window 0 'CLOCK' 200x120 pid=4107 at 26,50
+12-01 15:07:41.600  3675  3778 I SiXiang :   init| wms: frame 300 slot=0 windows=1 focus=0
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| app: CLOCK touch 67,58
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| app: CLOCK touch 67,58
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| app: CLOCK touch 67,58
+12-01 15:07:42.055  3675  3778 I SiXiang :   init| app: CLOCK touch 67,58
+12-01 15:07:44.011   483  2234 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10010000 pkg=com.google.android.apps.nexuslauncher cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity} from uid 10152
+12-01 15:07:44.322  3675  3778 I SiXiang :   init| wms: frame 350 slot=0 windows=1 focus=0
+12-01 15:07:45.780  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:45.780  3675  3778 I SiXiang :   init| wms: drag start window 0 'CLOCK'
+12-01 15:07:46.277  3675  3778 I SiXiang :   init| wms: window 0 'CLOCK' moved to 26,153
+12-01 15:07:47.095  3675  3778 I SiXiang :   init| wms: frame 400 slot=0 windows=1 focus=0
+12-01 15:07:48.502  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:48.506  3675  3778 I SiXiang :   init| wms: drag start window 0 'CLOCK'
+12-01 15:07:48.554  3675  3778 I SiXiang :   init| wms: window 0 'CLOCK' moved to 26,153
+12-01 15:07:48.559  3675  3778 I SiXiang :   init| wms: focus window 0 'CLOCK'
+12-01 15:07:48.559  3675  3778 I SiXiang :   init| wms: window 0 'CLOCK' closed (close box)
+12-01 15:07:48.559  3675  3778 I SiXiang :   init| app: CLOCK closed by the window server
+12-01 15:07:50.026  3675  3778 I SiXiang :   init| wms: frame 450 slot=0 windows=0 focus=-1
+12-01 15:07:50.745  3675  3778 I SiXiang :   init| wms: started window app 1 pid=4486
+12-01 15:07:50.745  3675  3778 I SiXiang :   init| wms: tile 1 -> window app 1
+12-01 15:07:50.745  3675  3770 I SiXiang : tap -> 图标 1 · 窗口应用 win paint（guest 进程，自己的 surface）
+12-01 15:07:50.958  3675  3778 I SiXiang :   init| app: window 'PAINT' 236x150 pid=4486
+12-01 15:07:51.015  3675  3778 I SiXiang :   init| wms: client connected on slot 0
+12-01 15:07:51.015  3675  3778 I SiXiang :   init| wms: focus window 0 'PAINT'
+12-01 15:07:51.015  3675  3778 I SiXiang :   init| wms: window 0 'PAINT' 236x150 pid=4486 at 26,50
+12-01 15:07:52.976  3675  3778 I SiXiang :   init| wms: frame 500 slot=0 windows=1 focus=0
+12-01 15:07:55.898  3675  3778 I SiXiang :   init| wms: frame 550 slot=0 windows=1 focus=0
+12-01 15:07:58.609  3675  3778 I SiXiang :   init| wms: frame 600 slot=0 windows=1 focus=0
+12-01 15:08:01.238  3675  3778 I SiXiang :   init| wms: frame 650 slot=0 windows=1 focus=0
+12-01 15:08:03.935  3675  3778 I SiXiang :   init| wms: frame 700 slot=0 windows=1 focus=0
+12-01 15:08:06.640  3675  3778 I SiXiang :   init| wms: frame 750 slot=0 windows=1 focus=0
+12-01 15:08:09.256  3675  3778 I SiXiang :   init| wms: frame 800 slot=0 windows=1 focus=0
+12-01 15:08:10.500   483  2628 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.sixiang/.MainActivity (has extras)} from uid 2000
+12-01 15:08:10.747  3675  3675 I SiXiang : onNewIntent 8ad632f
+12-01 15:08:10.755  3675  3675 I SiXiang : guest step: package
+12-01 15:08:10.768  3675  3675 I SiXiang : guest step: package ok io.sixiang.sample
+12-01 15:08:10.772  3675  3675 I SiXiang : guest step: classloader
+12-01 15:08:10.772  3675  3675 I SiXiang : guest step: framework resources
+12-01 15:08:10.772  3675  3675 I SiXiang : guest step: resources
+12-01 15:08:10.793  3675  3675 I SiXiang : guest step: context
+12-01 15:08:10.794  3675  3675 I SiXiang : guest step: application
+12-01 15:08:10.799  3675  3675 I SiXiang : guest step: fields
+12-01 15:08:10.802  3675  3675 I SiXiang : guest step: window
+12-01 15:08:10.802  3675  3675 I SiXiang : guest step: fragments attached
+12-01 15:08:10.817  3675  3675 I SiXiang : GuestSample PM OK io.sixiang.sample label=Guest Sample launch=true listed=true
+12-01 15:08:10.817  3675  3675 I SiXiang : guest step: guest onCreate
+12-01 15:08:10.819  3675  3675 I SiXiang : guest step: content added
+12-01 15:08:10.819  3675  3675 I SiXiang : guest started: io.sixiang.sample/io.sixiang.sample.MainActivity
+12-01 15:08:10.819  3675  3675 I SiXiang : guest app: sample / null
+12-01 15:08:11.935  3675  3778 I SiXiang :   init| wms: frame 850 slot=0 windows=1 focus=0
+12-01 15:08:14.546  3675  3778 I SiXiang :   init| wms: frame 900 slot=0 windows=1 focus=0
+12-01 15:08:17.318  3675  3778 I SiXiang :   init| wms: frame 950 slot=0 windows=1 focus=0
+$ adb shell dumpsys activity activities | grep -A3 io.sixiang
+  * Task{92f9c4 #9 type=standard A=10174:io.sixiang U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    mLastNonFullscreenBounds=Rect(268, 665 - 813, 1745)
+    isSleeping=false
+    topResumedActivity=ActivityRecord{6c6fe2 u0 io.sixiang/.MainActivity} t9}
+    * Hist  #0: ActivityRecord{6c6fe2 u0 io.sixiang/.MainActivity} t9}
+      packageName=io.sixiang processName=io.sixiang
+      launchedFromUid=2000 launchedFromPackage=com.android.shell launchedFromFeature=null userId=0
+      app=ProcessRecord{30eaf73 3675:io.sixiang/u0a174}
+      Intent { flg=0x10000000 cmp=io.sixiang/.MainActivity }
+      rootOfTask=true task=Task{92f9c4 #9 type=standard A=10174:io.sixiang}
+      taskAffinity=10174:io.sixiang
+      mActivityComponent=io.sixiang/.MainActivity
+      baseDir=/data/app/~~-DnxTZ9wBCC_n6XcnV0DXg==/io.sixiang-FWR3lpFIviI7pJ2DlVcCBg==/base.apk
+      dataDir=/data/user/0/io.sixiang
+      stateNotNeeded=false componentSpecified=false mActivityType=standard
+      compat={440dpi} labelRes=0x7f010000 icon=0x0 theme=0x1030241
+      mLastReportedConfigurations:
+--
+      windows=[Window{96e2a1 u0 io.sixiang/io.sixiang.MainActivity}]
+      windowType=2
+
+== guest APK manager ==
+Starting: Intent { cmp=io.sixiang/.AppsActivity }
+Status: ok
+LaunchState: WARM
+Activity: io.sixiang/.AppsActivity
+TotalTime: 487
+WaitTime: 520
+Complete
+ui-apps.png: 53454 bytes
+
+== install an APK from a file path ==
+/tmp/sample-install.apk: 1 file pushed, 0 skipped. 182.6 MB/s (16874 bytes in 0.000s)
+Starting: Intent { cmp=io.sixiang/.AppsActivity (has extras) }
+Status: ok
+LaunchState: WARM
+Activity: io.sixiang/.AppsActivity
+TotalTime: 153
+WaitTime: 162
+Complete
+
+== second guest Activity via startActivity (fresh process) ==
+Starting: Intent { cmp=io.sixiang/.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: io.sixiang/.MainActivity
+TotalTime: 2693
+WaitTime: 2731
+Complete
+second Activity appeared after 0s
+--- top-second.txt ---
+    topResumedActivity=ActivityRecord{7608e3b u0 io.sixiang/.MainActivity} t12}
+== crash buffer after the Activity stack test ==
 
 == logcat (SiXiang) ==
---------- beginning of main
-11-28 15:08:03.449  3568  3619 I SiXiang : SiXiang v0.1
-11-28 15:08:03.449  3568  3619 I SiXiang : 
-11-28 15:08:03.449  3568  3619 I SiXiang : [1] 运行环境
-11-28 15:08:03.449  3568  3619 I SiXiang :   device: Google sdk_gphone64_x86_64
-11-28 15:08:03.449  3568  3619 I SiXiang :   android: 13 (API 33)
-11-28 15:08:03.449  3568  3619 I SiXiang :   abi: x86_64
-11-28 15:08:03.449  3568  3619 I SiXiang :   targetSdk: 28
-11-28 15:08:03.453  3568  3619 I SiXiang :   filesDir: /data/user/0/io.sixiang/files
-11-28 15:08:03.453  3568  3619 I SiXiang :   nativeLibraryDir: /data/app/~~6AprXbPgA_MMRDHf9-nSAQ==/io.sixiang-nxf_l8o7TVEPJyErprYLAQ==/lib/x86_64
-11-28 15:08:03.453  3568  3619 I SiXiang : 
-11-28 15:08:03.453  3568  3619 I SiXiang : [2] guest rootfs
-11-28 15:08:03.453  3568  3619 I SiXiang :   解包 assets/guest.zip
-11-28 15:08:03.684  3568  3619 I SiXiang :   解包完成 231 ms
-11-28 15:08:03.684  3568  3619 I SiXiang :   linker64: 1738864 B
-11-28 15:08:03.684  3568  3619 I SiXiang :   libc.so: 1023864 B
-11-28 15:08:03.685  3568  3619 I SiXiang :   toybox: 0 B
-11-28 15:08:03.685  3568  3619 I SiXiang : 
-11-28 15:08:03.685  3568  3619 I SiXiang : [3] loader
-11-28 15:08:03.685  3568  3619 I SiXiang :   path: /data/app/~~6AprXbPgA_MMRDHf9-nSAQ==/io.sixiang-nxf_l8o7TVEPJyErprYLAQ==/lib/x86_64/libmini_loader.so
-11-28 15:08:03.685  3568  3619 I SiXiang :   executable: true
-11-28 15:08:03.685  3568  3619 I SiXiang :   PASS
-11-28 15:08:03.685  3568  3619 I SiXiang : 
-11-28 15:08:03.685  3568  3619 I SiXiang : [4] 让 guest 自己的 linker64 启动 toybox
-11-28 15:08:03.685  3568  3619 I SiXiang : $ toybox uname -a
-11-28 15:08:03.700  3568  3619 I SiXiang :   -> exit=159 (0 lines)
-11-28 15:08:03.700  3568  3619 I SiXiang : $ toybox id
-11-28 15:08:03.701  3568  3619 I SiXiang :   -> exit=159 (0 lines)
-11-28 15:08:03.701  3568  3619 I SiXiang : $ toybox echo SIXIANG_GUEST_OK
-11-28 15:08:03.702  3568  3619 I SiXiang :   -> exit=159 (0 lines)
-11-28 15:08:03.702  3568  3619 I SiXiang : 
-11-28 15:08:03.702  3568  3619 I SiXiang : == 有失败项，看上面的错误行 ==
+waited 0s for guest frames + panel data
+12-01 15:07:25.169  3675  3770 I SiXiang :   PASS 已连接 guest 画面（socket + memfd）
+12-01 15:07:38.887  3675  3770 I SiXiang : tap -> 图标 0 · 窗口应用 win clock（guest 进程，自己的 surface）
+12-01 15:07:50.745  3675  3770 I SiXiang : tap -> 图标 1 · 窗口应用 win paint（guest 进程，自己的 surface）
+12-01 15:08:27.253  5433  5467 I SiXiang :   PASS 已连接 guest 画面（socket + memfd）
+
+== why did the child die? ==
+$ dmesg | grep -iE 'seccomp|avc|denied|sig'
+$ logcat -d -b all | grep -iE 'avc:|seccomp'
+12-01 15:07:53.257  2874  2874 I auditd  : type=1400 audit(0.0:153): avc: denied { read } for comm="binder:2874_3" name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:07:53.257  2874  2874 W binder:2874_3: type=1400 audit(0.0:153): avc: denied { read } for name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:07:53.269  2874  2874 I auditd  : type=1400 audit(0.0:154): avc: denied { read } for comm="binder:2874_3" name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:07:53.269  2874  2874 W binder:2874_3: type=1400 audit(0.0:154): avc: denied { read } for name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:22.205   373   373 I auditd  : type=1400 audit(0.0:155): avc: denied { search } for comm=73796E6320737663203938 name="oem" dev="dm-5" ino=43 scontext=u:r:adbd:s0 tcontext=u:object_r:oemfs:s0 tclass=dir permissive=0
+12-01 15:08:22.205   373   373 W /apex/com.android.adbd/bin/adbd: type=1400 audit(0.0:155): avc: denied { search } for comm=73796E6320737663203938 name="oem" dev="dm-5" ino=43 scontext=u:r:adbd:s0 tcontext=u:object_r:oemfs:s0 tclass=dir permissive=0
+12-01 15:08:22.209   373   373 I auditd  : type=1400 audit(0.0:156): avc: denied { relabelfrom } for comm=73796E6320737663203938 name="install.apk" dev="dm-34" ino=303157 scontext=u:r:adbd:s0 tcontext=u:object_r:media_rw_data_file:s0 tclass=file permissive=0
+12-01 15:08:22.209   373   373 W /apex/com.android.adbd/bin/adbd: type=1400 audit(0.0:156): avc: denied { relabelfrom } for comm=73796E6320737663203938 name="install.apk" dev="dm-34" ino=303157 scontext=u:r:adbd:s0 tcontext=u:object_r:media_rw_data_file:s0 tclass=file permissive=0
+12-01 15:08:23.313  2874  2874 I auditd  : type=1400 audit(0.0:157): avc: denied { read } for comm="binder:2874_8" name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:23.313  2874  2874 W binder:2874_8: type=1400 audit(0.0:157): avc: denied { read } for name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:23.321  2874  2874 I auditd  : type=1400 audit(0.0:158): avc: denied { read } for comm="binder:2874_8" name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:23.321  2874  2874 W binder:2874_8: type=1400 audit(0.0:158): avc: denied { read } for name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:26.089  2874  2874 I auditd  : type=1400 audit(0.0:159): avc: denied { read } for comm="binder:2874_8" name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:26.089  2874  2874 W binder:2874_8: type=1400 audit(0.0:159): avc: denied { read } for name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:26.125  2874  2874 I auditd  : type=1400 audit(0.0:160): avc: denied { read } for comm="binder:2874_8" name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:26.125  2874  2874 W binder:2874_8: type=1400 audit(0.0:160): avc: denied { read } for name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:27.085  5468  5468 I auditd  : type=1400 audit(0.0:161): avc: denied { search } for comm="libmini_loader." name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0 app=io.sixiang
+12-01 15:08:27.085  5468  5468 W libmini_loader.: type=1400 audit(0.0:161): avc: denied { search } for name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0 app=io.sixiang
+12-01 15:08:27.085  5468  5468 I auditd  : type=1400 audit(0.0:162): avc: denied { search } for comm="libmini_loader." name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0 app=io.sixiang
+12-01 15:08:27.085  5468  5468 W libmini_loader.: type=1400 audit(0.0:162): avc: denied { search } for name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0 app=io.sixiang
+12-01 15:08:27.085  5468  5468 I auditd  : type=1400 audit(0.0:163): avc: denied { search } for comm="libmini_loader." name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0 app=io.sixiang
+12-01 15:08:27.085  5468  5468 W libmini_loader.: type=1400 audit(0.0:163): avc: denied { search } for name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0 app=io.sixiang
+12-01 15:08:27.085  5468  5468 I auditd  : type=1400 audit(0.0:164): avc: denied { search } for comm="libmini_loader." name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0 app=io.sixiang
+12-01 15:08:27.085  5468  5468 W libmini_loader.: type=1400 audit(0.0:164): avc: denied { search } for name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0 app=io.sixiang
+12-01 15:08:27.097  5473  5473 I auditd  : type=1400 audit(0.0:165): avc: denied { search } for comm="libmini_loader." name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0
+12-01 15:08:27.097  5473  5473 W libmini_loader.: type=1400 audit(0.0:165): avc: denied { search } for name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0
+12-01 15:08:27.101  5473  5473 I auditd  : type=1400 audit(0.0:166): avc: denied { search } for comm="libmini_loader." name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0
+12-01 15:08:27.101  5473  5473 W libmini_loader.: type=1400 audit(0.0:166): avc: denied { search } for name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0
+12-01 15:08:27.101  5473  5473 I auditd  : type=1400 audit(0.0:167): avc: denied { search } for comm="libmini_loader." name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0
+12-01 15:08:27.101  5473  5473 W libmini_loader.: type=1400 audit(0.0:167): avc: denied { search } for name="tests" dev="dm-34" ino=65540 scontext=u:r:untrusted_app_27:s0:c174,c256,c512,c768 tcontext=u:object_r:shell_test_data_file:s0 tclass=dir permissive=0
+12-01 15:08:32.721  2874  2874 I auditd  : type=1400 audit(0.0:256): avc: denied { read } for comm="IntentService[D" name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:32.721  2874  2874 W IntentService[D: type=1400 audit(0.0:256): avc: denied { read } for name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:32.729  2874  2874 I auditd  : type=1400 audit(0.0:257): avc: denied { read } for comm="IntentService[D" name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:32.729  2874  2874 W IntentService[D: type=1400 audit(0.0:257): avc: denied { read } for name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:34.765  2874  2874 I auditd  : type=1400 audit(0.0:258): avc: denied { read } for comm="binder:2874_8" name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:34.765  2874  2874 W binder:2874_8: type=1400 audit(0.0:258): avc: denied { read } for name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=269 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:34.773  2874  2874 I auditd  : type=1400 audit(0.0:259): avc: denied { read } for comm="binder:2874_8" name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:34.773  2874  2874 W binder:2874_8: type=1400 audit(0.0:259): avc: denied { read } for name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=61 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-01 15:08:41.985  5670  5670 I auditd  : type=1400 audit(0.0:260): avc: denied { syslog_read } for comm="dmesg" scontext=u:r:shell:s0 tcontext=u:r:kernel:s0 tclass=system permissive=0
+12-01 15:08:41.985  5670  5670 W dmesg   : type=1400 audit(0.0:260): avc: denied { syslog_read } for scontext=u:r:shell:s0 tcontext=u:r:kernel:s0 tclass=system permissive=0
 
 == verdict ==
-PASS: the guest ran and its output reached the screen
+PASS: guest frames reached the screen view
+PASS: the guest ran inside the app
+PASS: a tap landed on a tile and launched its guest applet
+PASS: the guest init booted its service table
+PASS: the container reported its service table and properties
+PASS: the container shell service is live and attached
+PASS: the guest window server created a window
+PASS: a tap inside a window reached its guest process
+PASS: a raw guest parcel reached the real servicemanager (UNKNOWN_TRANSACTION for a bogus code)
+NOTE: real IServiceManager methods still answer BAD_TYPE -- the AIDL envelope is the open item
+PASS: dragging a window's title bar moved it in the guest
+PASS: typed text reached the guest
+PASS: a real APK Activity ran inside the app
+PASS: the guest APK manager found an installed app
+PASS: the guest PackageManager sees its own package
+PASS: an APK was installed into the container
+PASS: a second guest Activity started in the same container
+PASS: back returned to the previous guest Activity
