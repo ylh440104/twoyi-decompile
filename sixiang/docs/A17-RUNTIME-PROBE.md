@@ -371,3 +371,38 @@ After this, zygote dies later, in the forked system-server child, with
 opens `services.jar`. Putting `services.jar` on the boot classpath, or into
 `CLASSPATH`/`SYSTEMSERVERCLASSPATH`, does not change it, so the lookup is not
 `com.android.server.SystemServer`. That is the current exact blocker.
+
+## The boot-classloader failure is reproducible outside zygote
+
+`system_server` can be started directly, which makes the remaining failure much
+easier to reproduce:
+
+```
+app_process64 -Djava.class.path=/system/framework/services.jar:/system/framework/framework.jar \
+    /system/bin com.android.server.SystemServer
+```
+
+It dies with the same `NoClassDefFoundError: Class not found using the boot
+class loader` (the only printed stack belongs to the crash reporter, which then
+fails with `SecurityException` because the process is not system uid). `am` runs
+fine in the same environment, so `android.os.Binder` and the service-manager
+path work; the failure is specific to `SystemServer`.
+
+Ruled out as causes:
+
+- `/system/etc/preloaded-classes`: replacing it with a two-class list changes
+  nothing;
+- extra boot-classpath entries: adding `framework-classes2..5.dex` or all 38
+  `/system/framework/*.jar` changes nothing;
+- verification and the boot image: `-Xverify:none`, `-Ximage:/nonexistent` and
+  `-Xint` all produce the same error;
+- the class loader namespace: the linker now reuses one libc (no TLS abort), and
+  `services.jar` is never opened, so the failing lookup still happens with the
+  boot loader.
+
+ART throws this particular `NoClassDefFoundError` with
+`no_stack_trace=true`, so neither logcat nor JDWP shows the descriptor. The next
+step is to instrument the `ClassLinker::FindClass` failure path in
+`system/lib64/libart.so` (the message string is at file offset `0x93566`) or to
+run the direct `SystemServer` command under a debugger to capture the descriptor
+argument.
