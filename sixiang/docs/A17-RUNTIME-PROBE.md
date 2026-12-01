@@ -544,3 +544,35 @@ address `0x278`).
 Patch attempts on `libopenjdkjvm.so` (forcing the `JNI_OnLoad` branch to be
 skipped, `b 0x58c0` at `0x5710`) do not change the crash, so the null global is
 read before that branch.
+
+### Sharing the ART libraries removes the 0x278 crash
+
+`LD_DEBUG=dynamic` showed `libnativehelper.so` being loaded **three times** (once
+per namespace) in the crashing process.  Every namespace therefore had its own
+copy of the nativeloader state, and the copy used by `JVM_NativeLoad` was not the
+one that had been initialised, which is how `[NULL + 632]` came about.
+
+Adding the ART libraries to every `link.*.shared_libs` list fixes it:
+
+```
+libnativehelper.so:libnativeloader.so:libnativebridge.so:libopenjdkjvm.so:
+libopenjdk.so:libjavacore.so:libart.so:libartbase.so:libdexfile.so:
+libprofile.so:libsigchain.so:libc++.so:libbase.so
+```
+
+After that the SIGSEGV disappears and zygote/SystemServer advance to a
+different failure:
+
+```
+Error finding ns com_android_os_statsd for APEX location
+/apex/com.android.os.statsd/javalib/framework-statsd.jar:
+namespace com_android_os_statsd does not exist or exported
+```
+
+so ART wants a *exported* namespace per APEX that owns a boot-classpath jar.
+`fix_ld_config.py` already emits such blocks in the `[system]` section
+(`isolated=false`, `visible=true`, `search.paths`, `permitted.paths`, `links`
+and `link.default.shared_libs`), but bionic still reports the namespace as
+missing; copying `framework-statsd.jar` to `/system/framework/` instead avoids
+the APEX lookup (the error disappears) but the boot-loader class lookup comes
+back, so the jar really has to be on the boot classpath at its APEX path.
