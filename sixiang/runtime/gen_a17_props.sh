@@ -61,8 +61,19 @@ chroot "$ROOT" "${RUN[@]}" /apex/com.android.runtime/bin/linkerconfig --target /
 ls -l "$ROOT/linkerconfig" >> "$OUT/linkerconfig.log" 2>&1 || true
 
 echo "== init =="
-timeout 25 chroot "$ROOT" "${RUN[@]}" /system/bin/init \
-    > "$OUT/init.log" 2>&1 || true
+# Android init assumes it is PID 1. In a plain chroot it is not, and the
+# 17 binary aborts before property_init. unshare gives it a fresh PID
+# namespace; fall back to plain chroot if the runner forbids it.
+if command -v unshare >/dev/null 2>&1; then
+    timeout 30 unshare --pid --fork --mount-proc \
+        chroot "$ROOT" "${RUN[@]}" /system/bin/init \
+        > "$OUT/init.log" 2>&1 || \
+    timeout 25 chroot "$ROOT" "${RUN[@]}" /system/bin/init \
+        > "$OUT/init.log" 2>&1 || true
+else
+    timeout 25 chroot "$ROOT" "${RUN[@]}" /system/bin/init \
+        > "$OUT/init.log" 2>&1 || true
+fi
 
 echo "== collect =="
 if [ -d "$ROOT/dev/__properties__" ]; then
