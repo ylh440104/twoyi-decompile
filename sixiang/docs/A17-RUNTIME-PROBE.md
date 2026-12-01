@@ -754,3 +754,20 @@ the suspend barrier never completes.  Two ways forward:
    system_server does not own an unsuspendable driver thread;
 2. patch the timeout branch in `ThreadList::SuspendAll()` to log instead of
    aborting.
+
+### Fix: run the userspace binder driver out of process
+
+Starting the 8.1 userspace driver inside system_server (`VB17_START_DRIVER=1`
+in the zygote) makes ART abort with `Failed to reach single-threaded state`:
+the driver spawns threads that proot cannot suspend.  `start_vbinder.sh` starts
+the driver in a throw-away bionic process (`toybox sleep`), so system_server is
+a pure client.  With that, system_server no longer aborts and the binder
+channel carries real traffic:
+
+```
+VB17 BWR-IN ws=68 rs=256 cmd=1077961472    # BC_TRANSACTION
+VB17 BWR r=0
+```
+
+Next: start `servicemanager` on the same driver so system_server can register
+its services (it currently blocks on the first `addService`).
