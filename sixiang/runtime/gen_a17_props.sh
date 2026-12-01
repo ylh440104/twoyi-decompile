@@ -65,8 +65,9 @@ echo "== init =="
 # 17 binary aborts before property_init. unshare gives it a fresh PID
 # namespace; fall back to plain chroot if the runner forbids it.
 if command -v unshare >/dev/null 2>&1; then
+    unshare --pid --fork true > "$OUT/unshare.log" 2>&1 || true
     timeout 30 unshare --pid --fork --mount-proc \
-        chroot "$ROOT" "${RUN[@]}" /system/bin/init \
+        strace -f -o "$OUT/init.strace" chroot "$ROOT" "${RUN[@]}" /system/bin/init \
         > "$OUT/init.log" 2>&1 || \
     timeout 25 chroot "$ROOT" "${RUN[@]}" /system/bin/init \
         > "$OUT/init.log" 2>&1 || true

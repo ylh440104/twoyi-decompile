@@ -25,7 +25,7 @@ jobs:
         run: |
           set -ux
           sudo apt-get update -qq || true
-          sudo apt-get install -y -qq e2fsprogs zstd unzip curl python3 file || true
+          sudo apt-get install -y -qq e2fsprogs zstd unzip curl python3 file strace || true
           uname -m
           command -v debugfs
           command -v python3
