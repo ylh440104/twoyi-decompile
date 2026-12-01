@@ -1,0 +1,5 @@
+linker: Warning: failed to find generated linker configuration from "/linkerconfig/ld.config.txt"
+WARNING: linker: Warning: failed to find generated linker configuration from "/linkerconfig/ld.config.txt"
+total 64
+-rw-r--r-- 1 root root     0 Dec  1 07:26 apex.libraries.config.txt
+-rw-r--r-- 1 root root 62439 Dec  1 07:26 ld.config.txt
