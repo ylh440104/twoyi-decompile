@@ -47,18 +47,22 @@
 > - `GuestApkLibs` 解出 `lib/<abi>/*.so` 并同时交给 `DexClassLoader` 和
 >   `ApplicationInfo.nativeLibraryDir`。
 > - `GuestApps`/`AppsActivity`：扫描 `files/guestapps`、安装（SAF 或文件路径）、运行、删除。
-> - `GuestParent` 拦截 guest 的 `finish()`/3 参与 4 参 `startActivityFromChild`；`GuestAppActivity`
->   可直接加载第二个 Activity。样张 APK 使用真实 `res/layout` + `R.id` + `strings`。
+> - `GuestParent` 拦截 guest 的 `finish()`/3 参与 4 参 `startActivityFromChild`；guest 调用
+>   `startActivity` 后，宿主用 `GuestAppActivity` 载入目标 Activity（也可直接指定 Activity）。
+>   样张 APK 使用真实 `res/layout` + `R.id` + `strings`。
 >
-> 验证：`sixiang-ui` run `46549718169` 为 **16/16 PASS**，包括
-> `a real APK Activity ran inside the app`、`the guest PackageManager sees its own package`、
-> `an APK was installed into the container`、`a second guest Activity started`；
-> `ui-guest.png` 是内嵌窗口截图。代码提交 `a64d865`，APK 提交 `a1fccf1c`，
-> APK 4,334,450 B，sha256
-> `05c656c0c946f0574563af602fdb6c5358f42d93c7089467689cad1bacb217ac`。
+> 验证：`sixiang-ui` run `46554184963` 为 **16/16 PASS**。最后一项现在走真实的
+> guest `startActivity`：冷启 `MainActivity`（`--ez sixiang.second true`）后，样张
+> `MainActivity.startActivity` → `GuestParent.startActivityFromChild` →
+> `GuestAppActivity` 载入 `SecondActivity`；`logcat.txt` 的链条是
+> `parent startActivityFromChild ... /.SecondActivity` → `startGuestIntent ... apk=sample`
+> → `GuestAppActivity onCreate ... activity=io.sixiang.sample.SecondActivity` →
+> `GuestSample SECOND OK`。其余 PASS 包括 `a real APK Activity ran inside the app`、
+> `the guest PackageManager sees its own package`、`an APK was installed into the container`。
+> 代码提交 `c7e1d5f5`，APK 提交 `587b4c02`，APK 4,334,450 B，sha256
+> `7817ba33d6951e91868a33e0900425e6a8a8c610c67c7849a4c0e58b7c6db54c`。
 >
-> 仍未验证/未实现：`startActivity` 的**端到端**断言（本轮只直接加载了第二个 Activity）、
-> Services/Providers/多进程、split APK、完整 AOSP 栈。以上不阻塞现有单 Activity 应用容器。
+> 仍未实现：Services/Providers/多进程、split APK、完整 AOSP 栈。以上不阻塞现有单 Activity 应用容器。
 
 ---
 
