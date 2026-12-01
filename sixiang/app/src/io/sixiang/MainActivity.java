@@ -374,7 +374,9 @@ public class MainActivity extends Activity {
         ui.post(statusTick);
 
         String startApk = getIntent().getStringExtra("sixiang.apk");
+        String startActivity = getIntent().getStringExtra("sixiang.activity");
         android.util.Log.i("SiXiang", "intent: apk=" + startApk
+                + " activity=" + startActivity
                 + " second=" + getIntent().getBooleanExtra("sixiang.second", false));
         if (startApk != null) {
             Bundle guestExtras = null;
@@ -382,7 +384,7 @@ public class MainActivity extends Activity {
                 guestExtras = new Bundle();
                 guestExtras.putBoolean("sixiang.second", true);
             }
-            openGuestApp(startApk, "io.sixiang.sample.MainActivity", guestExtras);
+            openGuestApp(startApk, startActivity, guestExtras);
         }
         if (getIntent().getBooleanExtra("sixiang.apps", false)) showGuestApps();
 
@@ -699,7 +701,7 @@ private void showGuestApps() {
                 guestExtras = new Bundle();
                 guestExtras.putBoolean("sixiang.second", true);
             }
-            openGuestApp(apk, "io.sixiang.sample.MainActivity", guestExtras);
+            openGuestApp(apk, intent.getStringExtra("sixiang.activity"), guestExtras);
         }
         if (intent.getBooleanExtra("sixiang.apps", false)) showGuestApps();
     }

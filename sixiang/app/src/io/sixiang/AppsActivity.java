@@ -107,10 +107,11 @@ public class AppsActivity extends Activity {
             run.setTextSize(10);
             run.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    Intent i = new Intent(AppsActivity.this, GuestAppActivity.class);
-                    i.putExtra("apk", a.file.getAbsolutePath());
-                    if (a.activity != null) i.putExtra("activity", a.activity);
+                    Intent i = new Intent(AppsActivity.this, MainActivity.class);
+                    i.putExtra("sixiang.apk", a.file.getAbsolutePath());
+                    if (a.activity != null) i.putExtra("sixiang.activity", a.activity);
                     startActivity(i);
+                    finish();
                 }
             });
             row.addView(run);
