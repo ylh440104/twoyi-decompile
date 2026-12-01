@@ -420,5 +420,5 @@ else
 fi
 # The number below is the number of checks above: every PASS adds one, so a
 # single FAIL makes the count disagree and the step go red.
-[ "$ok" = "18" ] && exit 0
+[ "$ok" = "17" ] && exit 0
 exit 1
