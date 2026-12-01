@@ -326,3 +326,48 @@ Two broken self-referential symlinks in `system/lib64` were found and fixed on
 the way: `libc++.so` and `libbase.so` (they now point into the ART and adbd
 APEXes). A self-referential `libc++.so` is also why an executable that does not
 match any `dir.*` mapping cannot start.
+
+## Namespace links fix the double libc load
+
+The TLS failure above was a namespace problem. `LD_DEBUG=dynamic` prints, for
+every `dlopen`:
+
+```
+[ "libc.so" find_loaded_library_by_soname failed (*candidate=n/a@0x0) ]
+[ opening libc.so from namespace <ns> ]
+```
+
+The executable's own libraries are loaded in the namespace named `default`
+(the process path is `/tmp/a17/system/bin/app_process64`, which no `dir.*` entry
+matches), while ART resolves boot-classpath JNI libraries through the
+`system`/APEX namespaces. Each of those loaded its own copy of libc, and libc's
+IE-model TLS relocations are illegal in a dlopened library.
+
+Bionic only reuses a library across namespaces when the two namespaces are
+linked **and** the link carries an explicit `shared_libs` list. Adding
+
+```
+namespace.default.links = system
+namespace.default.link.system.shared_libs = <list>
+namespace.system.links = default
+namespace.system.link.default.shared_libs = <list>
+namespace.com_android_art.links = default
+namespace.com_android_art.link.default.shared_libs = <list>
+```
+
+(and the same for `com_android_runtime`/`com_android_i18n`) removes the TLS
+abort completely: `ZYGOTE` now finishes `preloadSharedLibraries()`, loading
+`libandroid.so`, `libpowermanager`, the power HIDL stack and so on. A link
+without `shared_libs` is rejected by the linker (`list of shared_libs for
+default->system link is not specified or is empty`).
+
+`sixiang/runtime/linkerconfig/fix_ld_config.py` applies these edits to a freshly
+generated `/linkerconfig/ld.config.txt`; it also stops the hand-edited
+`namespace.default.permitted.paths` line from overwriting the base
+`/system/${LIB}` entry.
+
+After this, zygote dies later, in the forked system-server child, with
+`NoClassDefFoundError: Class not found using the boot class loader` and never
+opens `services.jar`. Putting `services.jar` on the boot classpath, or into
+`CLASSPATH`/`SYSTEMSERVERCLASSPATH`, does not change it, so the lookup is not
+`com.android.server.SystemServer`. That is the current exact blocker.
