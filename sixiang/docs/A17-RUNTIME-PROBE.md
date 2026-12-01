@@ -785,3 +785,17 @@ yet.
 
 `start_services.sh` performs all three steps (bootstrap linker symlink, driver,
 servicemanager).
+
+### binder round-trip works
+
+`epoll_ctl` is now shimmed with a raw syscall (calling the libc symbol through
+dlsym resolved back into the shim and killed the driver), so a client's binder
+descriptor is registered as the driver's eventfd.  Transactions then reach
+servicemanager (its log shows `BWR-IN ws=80 cmd=...` instead of staying in the
+looper), and system_server completes real binder round-trips.
+
+servicemanager hit `Check failed: nullptr == IPCThreadState::self()->
+getServingStackPointer()`; `patch_a17_libbinder.py` turns that accessor into
+`return nullptr` (0xa16a8) so the check passes.  Both processes now stay alive
+and exchange transactions; starting the remaining services (SurfaceFlinger in
+particular) is next.
