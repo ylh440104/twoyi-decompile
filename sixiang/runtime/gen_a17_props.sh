@@ -36,6 +36,11 @@ python3 "$REPO/sixiang/apex/unpack.py" "$IMG" "$ROOT" >/dev/null
 
 ln -sfn /apex/com.android.runtime/bin/linker64 "$ROOT/system/bin/linker64"
 mkdir -p "$ROOT/linkerconfig" "$ROOT/dev" "$ROOT/proc" "$ROOT/sys"
+# libselinux reads the vendor policy version before property_init. GSI
+# system.img does not carry it (it is a vendor image file on devices);
+# 10000.0 is the current platform sepolicy version.
+mkdir -p "$ROOT/vendor/etc/selinux"
+printf '10000.0\n' > "$ROOT/vendor/etc/selinux/plat_sepolicy_vers.txt"
 
 RUN=()
 if [ "$(uname -m)" != "aarch64" ]; then
