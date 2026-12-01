@@ -74,9 +74,10 @@ shim and the 8.1 service manager.
 ## Zygote probe
 
 `app_process64 -Xzygote ... --start-system-server` now boots ART, loads
-`libandroid_runtime` and the boot classpath, and stops only at
-`LoadNativeLibrary failed for "libicu_jni.so"`. The file exists at
-`/apex/com.android.i18n/lib64/libicu_jni.so`; the classloader namespace for the
-i18n APEX must include that directory (or map `com_android_*` lookups to the
-default namespace, which now lists every APEX lib64 path). Details and the
-earlier blockers are in `../docs/A17-RUNTIME-PROBE.md`.
+`libandroid_runtime`, the i18n JNI libraries and the **full boot classpath**
+(`core-oj`, `core-libart`, `okhttp`, `bouncycastle`, `apache-xml`,
+`core-icu4j`, `framework.jar`, ...), registers native methods, then fails to
+resolve `com.android.internal.os.ZygoteInit` from the boot class loader even
+though the class is in `framework.jar` (next: boot image/AOT vs classpath
+ordering). Details and the earlier blockers are in
+`../docs/A17-RUNTIME-PROBE.md`.
