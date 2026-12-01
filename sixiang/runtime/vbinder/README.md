@@ -74,12 +74,9 @@ shim and the 8.1 service manager.
 ## Zygote probe
 
 `app_process64 -Xzygote ... --start-system-server` now boots ART, loads
-`libandroid_runtime` and reaches `libnativeloader` before aborting.  It
-currently dies with a duplicate libc load (`TLS symbol "" in dlopened
-.../libc.so referenced from .../libc.so`) because `/system/lib64/libc.so` is a
-real file here while the linker also loads
-`/apex/com.android.runtime/lib64/bionic/libc.so`.  On a device they are the
-same inode; make `/system/lib64/{libc,libm,libdl,libdl_android}.so` symlinks
-into the runtime APEX (and patch that single libc with
-`patch_a17_libc.py`).  A generated `/linkerconfig/ld.config.txt`
-(`linkerconfig --target`) is required too.
+`libandroid_runtime` and the boot classpath, and stops only at
+`LoadNativeLibrary failed for "libicu_jni.so"`. The file exists at
+`/apex/com.android.i18n/lib64/libicu_jni.so`; the classloader namespace for the
+i18n APEX must include that directory (or map `com_android_*` lookups to the
+default namespace, which now lists every APEX lib64 path). Details and the
+earlier blockers are in `../docs/A17-RUNTIME-PROBE.md`.

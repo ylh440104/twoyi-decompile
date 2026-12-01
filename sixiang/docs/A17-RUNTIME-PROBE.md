@@ -184,11 +184,17 @@ when `libandroid.so` is preloaded. The current errors, in order:
 2. `Failed to get system namespace for loading libandroid.so` (fixed by
    forwarding `android_get_exported_namespace` to `libdl_android.so` and
    generating `/linkerconfig/ld.config.txt` with `linkerconfig --target`);
-3. `TLS symbol "" in dlopened .../libc.so referenced from .../libc.so`: the
-   linker sees `/system/lib64/libc.so` and
-   `/apex/com.android.runtime/lib64/bionic/libc.so` as two copies. On a device
-   `/system/lib64/libc.so` is a symlink into the runtime APEX; do the same
-   (and patch that one libc with `patch_a17_libc.py`).
+3. `TLS symbol "" in dlopened .../libc.so` (fixed by making
+   `/system/lib64/{libc,libm,libdl,libdl_android}.so` symlinks into the runtime
+   APEX and patching that single libc);
+4. `namespace com_android_art does not exist` (fixed by adding visible
+   `com_android_art`/`com_android_runtime`/`com_android_i18n` namespaces to
+   `/linkerconfig/ld.config.txt`).
 
-After fixing the libc alias the next expected gaps are property writes
-(`servicemanager.ready`, `sys.boot_completed`), then SurfaceFlinger.
+Zygote now loads the boot classpath and stops at
+`LoadNativeLibrary failed for "libicu_jni.so": library not found`. The file is
+present at `/apex/com.android.i18n/lib64/libicu_jni.so`; the remaining work is
+to make the namespace used for the i18n APEX jar include that lib64 directory
+(or force `com_android_*` namespace lookups to the default namespace, which now
+lists every APEX lib64 path). After that the next expected gaps are property
+writes (`servicemanager.ready`, `sys.boot_completed`), then SurfaceFlinger.
