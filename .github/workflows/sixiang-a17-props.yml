@@ -22,9 +22,12 @@ jobs:
 
       - name: Tools
         run: |
-          set -eux
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-user-static e2fsprogs zstd unzip curl
+          set -ux
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq qemu-user-static e2fsprogs zstd unzip curl || true
+          command -v qemu-aarch64-static
+          command -v debugfs
+          qemu-aarch64-static --version | head -1
 
       - name: Download CP2A GSI
         run: |
