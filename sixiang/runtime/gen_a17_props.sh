@@ -45,6 +45,13 @@ fi
 
 echo "== mounts =="
 mount -t tmpfs tmpfs "$ROOT/dev"
+# tmpfs hides the host /dev; init needs these before it can create
+# /dev/__properties__.
+mknod -m 666 "$ROOT/dev/null" c 1 3 2>/dev/null || cp -a /dev/null "$ROOT/dev/"
+mknod -m 666 "$ROOT/dev/zero" c 1 5 2>/dev/null || cp -a /dev/zero "$ROOT/dev/"
+mknod -m 666 "$ROOT/dev/random" c 1 8 2>/dev/null || cp -a /dev/random "$ROOT/dev/"
+mknod -m 666 "$ROOT/dev/urandom" c 1 9 2>/dev/null || cp -a /dev/urandom "$ROOT/dev/"
+mknod -m 600 "$ROOT/dev/kmsg" c 1 11 2>/dev/null || true
 mount -t proc proc "$ROOT/proc"
 mount -t sysfs sysfs "$ROOT/sys"
 
