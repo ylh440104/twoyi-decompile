@@ -152,6 +152,8 @@ public class GuestAppActivity extends Activity {
         ai.sourceDir = apkPath;
         ai.publicSourceDir = apkPath;
         packageName = pi.packageName;
+        String libDir = GuestApkLibs.extract(this, apkPath, packageName);
+        if (libDir != null) ai.nativeLibraryDir = libDir;
         step("package ok " + packageName);
 
         String className = activityName;
@@ -176,7 +178,7 @@ public class GuestAppActivity extends Activity {
         if (info.applicationInfo == null) info.applicationInfo = ai;
 
         DexClassLoader loader = new DexClassLoader(apkPath,
-                getCodeCacheDir().getAbsolutePath(), null, getClassLoader());
+                getCodeCacheDir().getAbsolutePath(), libDir, getClassLoader());
         step("classloader");
 
         AssetManager am = AssetManager.class.newInstance();
@@ -195,7 +197,7 @@ public class GuestAppActivity extends Activity {
                 getResources().getConfiguration());
         step("resources");
 
-        GuestContext ctx = new GuestContext(this, loader, res, ai, packageName);
+        GuestContext ctx = new GuestContext(this, loader, res, pi, packageName);
         int theme = info.theme != 0 ? info.theme : ai.theme;
         if (theme != 0) ctx.setTheme(theme);
         step("context");
@@ -409,8 +411,10 @@ public class GuestAppActivity extends Activity {
     static class GuestContext extends android.view.ContextThemeWrapper {
         private final ClassLoader cl;
         private final Resources res;
+        private final PackageInfo guest;
         private final ApplicationInfo ai;
         private final String pkg;
+        private PackageManager pm;
         private final File dataDir;
         private final File filesDir;
         private final File cacheDir;
@@ -418,11 +422,12 @@ public class GuestAppActivity extends Activity {
         private final File extDir;
 
         GuestContext(Context base, ClassLoader cl, Resources res,
-                     ApplicationInfo ai, String pkg) {
+                     PackageInfo guest, String pkg) {
             super(base, 0);
             this.cl = cl;
             this.res = res;
-            this.ai = ai;
+            this.guest = guest;
+            this.ai = guest.applicationInfo;
             this.pkg = pkg;
             this.dataDir = new File(base.getFilesDir(), "guestapps/" + pkg);
             this.filesDir = new File(dataDir, "files");
@@ -441,6 +446,10 @@ public class GuestAppActivity extends Activity {
         @Override public Resources getResources() { return res; }
         @Override public AssetManager getAssets() { return res.getAssets(); }
         @Override public String getPackageName() { return pkg; }
+        @Override public PackageManager getPackageManager() {
+            if (pm == null) pm = new GuestPackageManager(getBaseContext().getPackageManager(), guest, res);
+            return pm;
+        }
         @Override public ApplicationInfo getApplicationInfo() { return ai; }
         @Override public Context getApplicationContext() { return this; }
         @Override public File getFilesDir() { return filesDir; }

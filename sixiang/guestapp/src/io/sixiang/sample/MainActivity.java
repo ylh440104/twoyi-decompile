@@ -1,6 +1,8 @@
 package io.sixiang.sample;
 
 import android.app.Activity;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.util.Log;
@@ -52,6 +54,28 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 260);
         alp.topMargin = 30;
         box.addView(art, alp);
+
+        TextView pmLine = new TextView(this);
+        pmLine.setTextSize(12);
+        pmLine.setTextColor(Color.DKGRAY);
+        box.addView(pmLine);
+        try {
+            PackageManager pm = getPackageManager();
+            PackageInfo pi = pm.getPackageInfo(getPackageName(), 0);
+            String label = String.valueOf(pm.getApplicationLabel(getApplicationInfo()));
+            boolean launch = pm.getLaunchIntentForPackage(getPackageName()) != null;
+            boolean listed = false;
+            for (PackageInfo x : pm.getInstalledPackages(0)) {
+                if (getPackageName().equals(x.packageName)) listed = true;
+            }
+            String msg = "PM OK " + pi.packageName + " label=" + label
+                    + " launch=" + launch + " listed=" + listed;
+            pmLine.setText(msg);
+            Log.i("SiXiang", "GuestSample " + msg);
+        } catch (Throwable t) {
+            pmLine.setText("PM FAIL " + t);
+            Log.e("SiXiang", "GuestSample PM FAIL", t);
+        }
 
         setContentView(box);
     }

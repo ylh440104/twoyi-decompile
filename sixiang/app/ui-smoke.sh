@@ -351,7 +351,14 @@ if grep -q '应用列表: [1-9]' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: the guest APK manager saw no apps"
 fi
+# PackageManager path: the guest sees its own package/label/launch intent.
+if grep -q 'GuestSample PM OK' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: the guest PackageManager sees its own package"
+    ok=$((ok + 1))
+else
+    log "FAIL: the guest PackageManager did not see its package"
+fi
 # The number below is the number of checks above: every PASS adds one, so a
 # single FAIL makes the count disagree and the step go red.
-[ "$ok" = "13" ] && exit 0
+[ "$ok" = "14" ] && exit 0
 exit 1
