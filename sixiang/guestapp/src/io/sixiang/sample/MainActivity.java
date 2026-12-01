@@ -49,6 +49,10 @@ public class MainActivity extends Activity {
             pmLine.setText("PM FAIL " + t);
             Log.e("SiXiang", "GuestSample PM FAIL", t);
         }
+
+        if (getIntent() != null && getIntent().getBooleanExtra("sixiang.second", false)) {
+            startActivity(new android.content.Intent(this, SecondActivity.class));
+        }
     }
 
     @Override

@@ -374,7 +374,14 @@ public class MainActivity extends Activity {
         ui.post(statusTick);
 
         String startApk = getIntent().getStringExtra("sixiang.apk");
-        if (startApk != null) openGuestApp(startApk, "io.sixiang.sample.MainActivity");
+        if (startApk != null) {
+            Bundle guestExtras = null;
+            if (getIntent().getBooleanExtra("sixiang.second", false)) {
+                guestExtras = new Bundle();
+                guestExtras.putBoolean("sixiang.second", true);
+            }
+            openGuestApp(startApk, "io.sixiang.sample.MainActivity", guestExtras);
+        }
         if (getIntent().getBooleanExtra("sixiang.apps", false)) showGuestApps();
 
         new Thread(new Runnable() {
@@ -488,6 +495,10 @@ private void showGuestApps() {
     }
 
     private void openGuestApp(String apk, String activity) {
+        openGuestApp(apk, activity, null);
+    }
+
+    private void openGuestApp(String apk, String activity, Bundle extras) {
         if (guestRuntime != null) {
             guestRuntime.destroy();
             guestRuntime = null;
@@ -535,7 +546,7 @@ private void showGuestApps() {
                         public void run() {
                             closeGuestApp();
                         }
-                    });
+                    }, extras);
             say("guest app: " + apk + " / " + activity);
         } catch (Throwable t) {
             say("guest app 失败: " + t);
@@ -677,7 +688,14 @@ private void showGuestApps() {
         setIntent(intent);
         android.util.Log.i("SiXiang", "onNewIntent " + Integer.toHexString(hashCode()));
         String apk = intent.getStringExtra("sixiang.apk");
-        if (apk != null) openGuestApp(apk, "io.sixiang.sample.MainActivity");
+        if (apk != null) {
+            Bundle guestExtras = null;
+            if (intent.getBooleanExtra("sixiang.second", false)) {
+                guestExtras = new Bundle();
+                guestExtras.putBoolean("sixiang.second", true);
+            }
+            openGuestApp(apk, "io.sixiang.sample.MainActivity", guestExtras);
+        }
         if (intent.getBooleanExtra("sixiang.apps", false)) showGuestApps();
     }
 

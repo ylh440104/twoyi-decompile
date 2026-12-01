@@ -49,6 +49,7 @@ public class GuestAppRuntime {
     private final String apkPath;
     private final String activityName;
     private final Runnable onFinish;
+    private final Bundle extras;
 
     private String pkg;
     private Activity guest;
@@ -58,24 +59,27 @@ public class GuestAppRuntime {
     private boolean resumed;
 
     private GuestAppRuntime(Activity host, FrameLayout container,
-                            String apkPath, String activityName, Runnable onFinish) {
+                            String apkPath, String activityName,
+                            Runnable onFinish, Bundle extras) {
         this.host = host;
         this.container = container;
         this.apkPath = apkPath;
         this.activityName = activityName;
         this.onFinish = onFinish;
+        this.extras = extras;
     }
 
     public static GuestAppRuntime start(Activity host, FrameLayout container,
                                         String apkPath, String activityName)
             throws Exception {
-        return start(host, container, apkPath, activityName, null);
+        return start(host, container, apkPath, activityName, null, null);
     }
 
     public static GuestAppRuntime start(Activity host, FrameLayout container,
                                         String apkPath, String activityName,
-                                        Runnable onFinish) throws Exception {
-        GuestAppRuntime r = new GuestAppRuntime(host, container, apkPath, activityName, onFinish);
+                                        Runnable onFinish, Bundle extras) throws Exception {
+        GuestAppRuntime r = new GuestAppRuntime(host, container, apkPath, activityName,
+                onFinish, extras);
         r.launch();
         return r;
     }
@@ -168,6 +172,7 @@ public class GuestAppRuntime {
         IBinder token = activityToken();
         Intent guestIntent = new Intent();
         guestIntent.setComponent(new ComponentName(pi.packageName, className));
+        if (extras != null) guestIntent.putExtras(extras);
 
         setField(guest, "mBase", ctx);
         setField(guest, "mResources", res);

@@ -230,6 +230,11 @@ adb shell am start -W -n "$APP/.AppsActivity" \
 sleep 2
 
 log ""
+log "== second guest Activity via startActivity =="
+adb shell am start -W -n "$APP/.MainActivity" --es sixiang.apk sample --es sixiang.second true 2>&1 | tee -a "$LOG"
+sleep 4
+
+log ""
 log "== logcat (SiXiang) =="
 # Keep the whole log: a tapped 'ls /system/lib64' prints hundreds of lines, and a
 # tail of it pushes the app's own verdict lines out of the window (that is how a
@@ -376,7 +381,14 @@ if grep -q '已安装容器应用' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: APK installation did not complete"
 fi
+# Multi-activity: the guest's startActivity must open a second guest Activity.
+if grep -q 'GuestSample SECOND OK' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: a second guest Activity started"
+    ok=$((ok + 1))
+else
+    log "FAIL: the second guest Activity did not start"
+fi
 # The number below is the number of checks above: every PASS adds one, so a
 # single FAIL makes the count disagree and the step go red.
-[ "$ok" = "15" ] && exit 0
+[ "$ok" = "16" ] && exit 0
 exit 1
