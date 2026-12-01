@@ -576,3 +576,35 @@ and `link.default.shared_libs`), but bionic still reports the namespace as
 missing; copying `framework-statsd.jar` to `/system/framework/` instead avoids
 the APEX lookup (the error disappears) but the boot-loader class lookup comes
 back, so the jar really has to be on the boot classpath at its APEX path.
+
+### `additional.namespaces` is what makes a namespace exported
+
+bionic only creates (and therefore only exports) the namespaces listed in the
+section's `additional.namespaces` line.  Our generated per-APEX blocks were
+present in the file but silently ignored, which is why
+`android_get_exported_namespace("com_android_os_statsd")` returned null and ART
+aborted with
+
+```
+Error finding ns com_android_os_statsd for APEX location
+/apex/com.android.os.statsd/javalib/framework-statsd.jar
+```
+
+A tiny probe (`-nostdlib` shim calling `android_get_exported_namespace` for a few
+names) showed the difference directly:
+
+```
+before: NS 1 com_android_art / NS 0 com_android_os_statsd / NS 0 com_android_tethering
+ after: NS 1 ns_test / NS 1 com_android_art / NS 1 com_android_os_statsd / NS 1 com_android_tethering
+```
+
+`fix_ld_config.py` now appends every namespace it defines to
+`additional.namespaces`.  With that, the namespace abort is gone and zygote runs
+`Preloading classes...` with the full 51-jar boot classpath.
+
+The remaining failure is again `NoClassDefFoundError: Class not found using the
+boot class loader`, and it comes from `preloadClasses`: with a one-class
+`/system/etc/preloaded-classes` the error disappears (the run then dies later at
+the EGL preload), while the full 18,784-entry list reproduces it even after
+dropping the 959 entries that do not exist in the boot classpath jars.  So one
+of the remaining entries has a reference that the boot loader cannot resolve.

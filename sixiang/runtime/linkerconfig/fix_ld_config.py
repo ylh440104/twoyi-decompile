@@ -24,10 +24,20 @@ import os
 import sys
 
 
+ART_LIBS = (
+    'libnativehelper.so:libnativeloader.so:libnativebridge.so:libopenjdkjvm.so:'
+    'libopenjdk.so:libjavacore.so:libart.so:libartbase.so:libdexfile.so:'
+    'libprofile.so:libsigchain.so:libc++.so:libbase.so'
+)
+
+
 def shared_libs_value(lines):
     for line in lines:
         if line.startswith('namespace.default.link.system.shared_libs = '):
-            return line.split(' = ', 1)[1]
+            libs = line.split(' = ', 1)[1]
+            if 'libnativehelper.so' not in libs:
+                libs += ':' + ART_LIBS
+            return libs
     raise SystemExit('no default->system shared_libs list to copy')
 
 
@@ -88,7 +98,24 @@ def add_apex_namespaces(lines, libs):
     if extra:
         lines = list(lines)
         lines[end:end] = extra
-    return lines, len(extra) // 6
+    # bionic only creates the namespaces listed in additional.namespaces.
+    names = []
+    import re as _re
+    for line in lines:
+        m = _re.match(r'namespace\.([A-Za-z0-9_]+)\.', line)
+        if m and m.group(1) != 'default' and m.group(1) not in names:
+            names.append(m.group(1))
+    out = []
+    for line in lines:
+        if line.startswith('additional.namespaces = '):
+            cur = [x for x in line.split(' = ', 1)[1].split(',') if x]
+            for n in names:
+                if n not in cur:
+                    cur.append(n)
+            out.append('additional.namespaces = ' + ','.join(cur))
+        else:
+            out.append(line)
+    return out, len(extra) // 6
 
 
 def main(path):
