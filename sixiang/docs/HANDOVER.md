@@ -53,16 +53,18 @@
 >   的结果由容器回送（尚未单独断言）。`GuestAppActivity` 也复用 `GuestAppRuntime`，
 >   不再带第二份加载器。样张 APK 使用真实 `res/layout` + `R.id` + `strings`。
 >
-> 验证：`sixiang-ui` run `46562889133` 为 **17/17 PASS**。多 Activity 链路：
+> 验证：`sixiang-ui` run `46566715106` 为 **17/17 PASS**。多 Activity 链路：
 > 冷启 `MainActivity`（`--ez sixiang.second true`）→ 样张 `MainActivity.startActivity`
 > → `GuestParent.startActivityFromChild` → `GuestAppRuntime` 在容器内创建 `SecondActivity`
 > （`guest started: .../SecondActivity`，`ui-second.png`）→ 返回键弹栈并恢复
 > `MainActivity`（`guest resumed: .../MainActivity`，`ui-back.png`）；
 > `topResumedActivity` 始终是宿主 `io.sixiang/.MainActivity`，没有另开 `GuestAppActivity`。
-> 其余 PASS 包括 `a real APK Activity ran inside the app`、
-> `the guest PackageManager sees its own package`、`an APK was installed into the container`。
-> 代码提交 `c2a497fe`，APK 提交 `d05cce67`，APK 4,334,450 B，sha256
-> `59659865f2d1ba92b1fdb0facd2a023f843330a04839b35da04d85d3b4d13aae`。
+> `MainActivity` 从 `sixiang.activity` 取要启动的 Activity（缺省取 APK 的第一个），
+> 应用管理器的「运行」也改为进入这个嵌入容器。其余 PASS 包括
+> `a real APK Activity ran inside the app`、`the guest PackageManager sees its own package`、
+> `an APK was installed into the container`。
+> 代码提交 `e2d6b220`，APK 提交 `431d9885`，APK 4,334,450 B，sha256
+> `0452edef8e717d7032fc8f49931ec213131bc7c006659fb59e8c375c55fdb854`。
 >
 > 仍未实现：guest 自己重写的 `onBackPressed` 尚未分发（返回键由容器弹栈）；
 > Services/Providers/多进程、split APK、完整 AOSP 栈。
