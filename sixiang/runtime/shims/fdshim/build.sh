@@ -5,5 +5,5 @@ DIR=$(cd "$(dirname "$0")" && pwd)
 OUT=${1:-/system/lib64/libfdshim.so}
 gcc -shared -fPIC -nostdlib -fno-stack-protector \
     -Wl,--version-script="$DIR/fdshim.map" \
-    -o "$OUT" "$DIR/fdshim.c" "$DIR/fdcreate.S"
+    -o "$OUT" "$DIR/fdshim.c"
 echo "built $OUT"

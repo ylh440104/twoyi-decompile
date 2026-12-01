@@ -677,3 +677,31 @@ attempts did not help and are documented here to avoid repeating them:
 Next step is either an accurate `/proc/self/fd` view (a proot fix, or running
 the zygote outside proot) or patching `FileDescriptorTable::Create()` to skip
 unresolvable descriptors instead of aborting.
+## 6. Descriptor table (latest probe)
+
+`sixiang/runtime/shims/fdshim` also drops the directory descriptor of the
+`/proc/<pid>/fd` stream itself (the zygote would otherwise stat a descriptor it
+already closed).  Measured listing during `forkSystemServer()`:
+
+```
+FDSHIM fd-dir /proc/self/fd d=5
+FDSHIM entry 0 open ... entry 4 open
+FDSHIM entry 5 dirfd      (dropped)
+FDSHIM entry 6 open ... entry 14 open
+```
+
+The entries are open while `readdir()` runs, yet
+`FileDescriptorInfo::CreateFromFd()` still reports `Unable to stat 6`, i.e. the
+listing is not stable between the two walks (proot exposes its own descriptors
+in the guest's `/proc/self/fd`, and they come and go).  What does not work:
+
+* filtering `readdir()` - the numbers are valid at listing time, gone at stat
+  time;
+* wrapping `FileDescriptorTable::Create` from `LD_PRELOAD` - the reference is
+  bound inside `libandroid_runtime.so` itself;
+* patching the fatal branches of `CreateFromFd` - only turns the error into
+  `Unsupported st_mode`.
+
+Remaining routes: an accurate `/proc/<pid>/fd` (proot fix, or run the zygote
+outside proot), or patching `FileDescriptorTable::RestatInternal()` to skip a
+descriptor when `CreateFromFd()` failed instead of storing an unusable entry.

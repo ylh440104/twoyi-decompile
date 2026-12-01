@@ -1,8 +1,11 @@
 /*
  * proot leaks its own file descriptors into the guest's /proc/<pid>/fd
- * listing.  The zygote walks that listing (FileDescriptorTable::Create) and
- * aborts after forkSystemServer() with "Unable to stat N" for a descriptor
- * that never existed.  Drop such entries from readdir().
+ * listing, and that listing also contains the descriptor of the directory
+ * stream itself (its number is valid while readdir runs but closed before the
+ * zygote stats it).  FileDescriptorTable::Create() stats every entry, so the
+ * zygote aborts with "Unable to stat N" right after forkSystemServer().
+ *
+ * Drop the dirfd entry and any entry that is not open in this process.
  */
 typedef unsigned long ulong;
 extern void* dlopen(const char*, int);
@@ -32,7 +35,9 @@ static long sc6(long n, long a, long b, long c, long d, long e, long f) {
 static void* (*real_opendir)(const char*);
 static void* (*real_readdir)(void*);
 static int (*real_closedir)(void*);
+static int (*real_dirfd)(void*);
 static void* marked[16];
+static int marked_fd[16];
 static int nmarked;
 
 static void putstr(const char* s) {
@@ -95,6 +100,7 @@ static void init(void) {
       real_opendir = (void* (*)(const char*))dlsym(h, "opendir");
       real_readdir = (void* (*)(void*))dlsym(h, "readdir");
       real_closedir = (int (*)(void*))dlsym(h, "closedir");
+      real_dirfd = (int (*)(void*))dlsym(h, "dirfd");
     }
   }
 }
@@ -104,10 +110,15 @@ void* opendir(const char* path) {
   if (!real_opendir) return 0;
   void* d = real_opendir(path);
   if (d && is_fd_dir(path)) {
-    putstr("FDSHIM fd-dir ");
-    putstr(path);
-    putstr("\n");
-    if (nmarked < 16) marked[nmarked++] = d;
+    if (nmarked < 16) {
+      marked_fd[nmarked] = real_dirfd ? real_dirfd(d) : -1;
+      marked[nmarked++] = d;
+      putstr("FDSHIM fd-dir ");
+      putstr(path);
+      putstr(" d=");
+      putnum(marked_fd[nmarked - 1]);
+      putstr("\n");
+    }
   }
   return d;
 }
@@ -116,6 +127,7 @@ int closedir(void* d) {
   for (int i = 0; i < nmarked; i++) {
     if (marked[i] == d) {
       marked[i] = marked[--nmarked];
+      marked_fd[i] = marked_fd[nmarked];
       break;
     }
   }
@@ -125,92 +137,26 @@ int closedir(void* d) {
 void* readdir(void* d) {
   init();
   if (!real_readdir) return 0;
-  int mark = 0;
+  int dirfd_num = -1;
   for (int i = 0; i < nmarked; i++) {
-    if (marked[i] == d) mark = 1;
+    if (marked[i] == d) dirfd_num = marked_fd[i];
   }
   for (;;) {
     void* e = real_readdir(d);
-    if (!e || !mark) return e;
+    if (!e || dirfd_num < 0) return e;
     struct dirent_compat* de = (struct dirent_compat*)e;
     long fd = to_long(de->d_name);
     if (fd < 0) return e;
-    if (sc6(25, fd, 1, 0, 0, 0, 0) >= 0) return e;
-    putstr("FDSHIM drop fd ");
-    putnum(fd);
-    putstr("\n");
-  }
-}
-
-
-static int (*real_fstat)(int, void*);
-
-int fstat(int fd, void* st) {
-  init();
-  if (!real_fstat) {
-    void* h = dlopen("/system/lib64/libc.so", 6);
-    if (h) real_fstat = (int (*)(int, void*))dlsym(h, "fstat");
-  }
-  if (!real_fstat) return -1;
-  int r = real_fstat(fd, st);
-  if (fd >= 5 && fd <= 8) {
-    putstr("FDSHIM fstat fd=");
-    putnum(fd);
-    putstr(" r=");
-    putnum(r);
-    putstr("\n");
-  }
-  if (r < 0) {
-    putstr("FDSHIM fstat fail fd=");
-    putnum(fd);
-    putstr("\n");
-  }
-  return r;
-}
-
-/* ------------------------------------------------------------------ *
- * FileDescriptorTable::Create(const std::vector<int>&) wrapper.
- * ------------------------------------------------------------------ */
-
-struct dl_phdr_info_min {
-    unsigned long dlpi_addr;
-    const char* dlpi_name;
-    const void* dlpi_phdr;
-    unsigned short dlpi_phnum;
-};
-
-extern int dl_iterate_phdr(int (*cb)(struct dl_phdr_info_min*, unsigned long, void*), void* data);
-
-__attribute__((visibility("hidden"))) void* g_create;
-
-static int find_lib(struct dl_phdr_info_min* info, unsigned long size, void* data) {
-    if (size < sizeof(struct dl_phdr_info_min)) return 0;
-    if (info->dlpi_name && contains(info->dlpi_name, "libandroid_runtime.so")) {
-        g_create = (void*)(info->dlpi_addr + 0x26df88UL);
-        return 1;
+    putstr("FDSHIM entry ");
+    putstr(de->d_name);
+    if (fd == dirfd_num) {
+      putstr(" dirfd\n");
+      continue;
     }
-    return 0;
-}
-
-typedef struct {
-    int* begin;
-    int* end;
-    int* cap;
-} intvec;
-
-void fd_filter_vec(void* p) {
-    intvec* v = (intvec*)p;
-    if (!v || !v->begin) return;
-    int* b = v->begin;
-    int* e = v->end;
-    int* out = b;
-    for (int* q = b; q < e; q++) {
-        if (sc6(25, *q, 1, 0, 0, 0, 0) >= 0) *out++ = *q;
+    if (sc6(25, fd, 1, 0, 0, 0, 0) >= 0) {
+      putstr(" open\n");
+      return e;
     }
-    v->end = out;
-}
-
-__attribute__((constructor)) static void fdshim_init(void) {
-    dl_iterate_phdr(find_lib, 0);
-    putstr(g_create ? "FDSHIM create hook ready\n" : "FDSHIM create hook missing\n");
+    putstr(" stale\n");
+  }
 }

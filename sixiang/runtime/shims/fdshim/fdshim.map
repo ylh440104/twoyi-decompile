@@ -3,9 +3,4 @@ LIBC {
     opendir;
     readdir;
     closedir;
-    fstat;
-};
-Base {
-  global:
-    _ZN19FileDescriptorTable6CreateERKNSt3__16vectorIiNS0_9allocatorIiEEEERKNS0_8functionIFvNS0_12basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEEEE;
 };
