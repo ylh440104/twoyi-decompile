@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Generate an Android 17 /dev/__properties__ tree by running the real init.
+#
+# init is the only component that knows how to build the 17 property area.
+# It needs a real chroot with a writable tmpfs /dev (proot cannot fake this),
+# so this script runs in CI with sudo. It stops after the area exists; init
+# may still abort later on the qemu debuggerd thread.
+#
+#   sudo ./gen_a17_props.sh system.img outdir
+set -euo pipefail
+
+IMG=${1:?usage: gen_a17_props.sh system.img outdir}
+OUT=${2:?usage: gen_a17_props.sh system.img outdir}
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+ROOT=$(mktemp -d)
+mkdir -p "$OUT" "$ROOT"
+
+cleanup() {
+    umount "$ROOT/dev" 2>/dev/null || true
+    umount "$ROOT/proc" 2>/dev/null || true
+    umount "$ROOT/sys" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+echo "== unpack system =="
+debugfs -R "rdump /system $ROOT" "$IMG" >/dev/null
+# debugfs rdump puts the source basename under the destination
+if [ -d "$ROOT/system/system" ]; then
+    mv "$ROOT/system/system" "$ROOT/system.tmp"
+    rmdir "$ROOT/system"
+    mv "$ROOT/system.tmp" "$ROOT/system"
+fi
+
+echo "== unpack apex =="
+python3 "$REPO/sixiang/apex/unpack.py" "$IMG" "$ROOT" >/dev/null
+
+ln -sfn /apex/com.android.runtime/bin/linker64 "$ROOT/system/bin/linker64"
+mkdir -p "$ROOT/linkerconfig" "$ROOT/dev" "$ROOT/proc" "$ROOT/sys"
+cp /usr/bin/qemu-aarch64-static "$ROOT/qemu-aarch64-static"
+
+echo "== mounts =="
+mount -t tmpfs tmpfs "$ROOT/dev"
+mount -t proc proc "$ROOT/proc"
+mount -t sysfs sysfs "$ROOT/sys"
+
+echo "== linkerconfig =="
+chroot "$ROOT" /qemu-aarch64-static /system/bin/linkerconfig --target /linkerconfig \
+    > "$OUT/linkerconfig.log" 2>&1 || true
+ls -l "$ROOT/linkerconfig" >> "$OUT/linkerconfig.log" 2>&1 || true
+
+echo "== init =="
+timeout 25 chroot "$ROOT" /qemu-aarch64-static /system/bin/init \
+    > "$OUT/init.log" 2>&1 || true
+
+echo "== collect =="
+if [ -d "$ROOT/dev/__properties__" ]; then
+    cp -a "$ROOT/dev/__properties__" "$OUT/"
+    find "$OUT/__properties__" -maxdepth 1 -type f -printf '%f %s\n' | sort \
+        > "$OUT/properties.txt"
+    echo "OK: $(du -sh "$OUT/__properties__" | cut -f1)"
+else
+    echo "MISSING /dev/__properties__" >&2
+    ls -la "$ROOT/dev" > "$OUT/dev.txt" 2>&1 || true
+    exit 1
+fi
+
+if [ -d "$ROOT/linkerconfig" ]; then
+    cp -a "$ROOT/linkerconfig" "$OUT/"
+fi
+echo "done"
