@@ -705,3 +705,14 @@ in the guest's `/proc/self/fd`, and they come and go).  What does not work:
 Remaining routes: an accurate `/proc/<pid>/fd` (proot fix, or run the zygote
 outside proot), or patching `FileDescriptorTable::RestatInternal()` to skip a
 descriptor when `CreateFromFd()` failed instead of storing an unusable entry.
+
+### Update: the scan is contiguous
+
+Pinning descriptor 6 to /dev/null with the launcher moves the failure to
+`Unable to stat 7`, so `FileDescriptorTable` really walks 0..max and wants every
+number in that range to be stat-able.  Filling the gaps from `readdir()` does
+not trigger either: the listing is already contiguous (0..14 measured), the
+entries are real at listing time and closed again before the stat.  Pinning all
+listed descriptors instead breaks the zygote's own sockets
+(`Failed dup3() on descriptor -1`), so that route needs to keep `socket:` fds
+intact.

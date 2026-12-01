@@ -1,11 +1,15 @@
 /*
- * proot leaks its own file descriptors into the guest's /proc/<pid>/fd
- * listing, and that listing also contains the descriptor of the directory
- * stream itself (its number is valid while readdir runs but closed before the
- * zygote stats it).  FileDescriptorTable::Create() stats every entry, so the
- * zygote aborts with "Unable to stat N" right after forkSystemServer().
+ * Make /proc/<pid>/fd listings stable inside proot.
  *
- * Drop the dirfd entry and any entry that is not open in this process.
+ * FileDescriptorTable::Create() walks the descriptors of /proc/<pid>/fd and
+ * stats every number from 0 up to the highest listed one.  proot's own short
+ * lived descriptors appear in that listing and are closed again before the
+ * zygote stats them, so the system server child aborts with
+ * "Unable to stat N" right after forkSystemServer().
+ *
+ * While a listing is consumed we remember which numbers it contained and, at
+ * the end of the directory stream, pin every gap to /dev/null.  The scan then
+ * only meets valid descriptors.
  */
 typedef unsigned long ulong;
 extern void* dlopen(const char*, int);
@@ -32,6 +36,8 @@ static long sc6(long n, long a, long b, long c, long d, long e, long f) {
   return x0;
 }
 
+#define MAX_FD 4096
+
 static void* (*real_opendir)(const char*);
 static void* (*real_readdir)(void*);
 static int (*real_closedir)(void*);
@@ -39,6 +45,9 @@ static int (*real_dirfd)(void*);
 static void* marked[16];
 static int marked_fd[16];
 static int nmarked;
+static unsigned char seen[MAX_FD];
+static int max_seen;
+static int null_fd = -1;
 
 static void putstr(const char* s) {
   ulong n = 0;
@@ -103,6 +112,29 @@ static void init(void) {
       real_dirfd = (int (*)(void*))dlsym(h, "dirfd");
     }
   }
+  if (null_fd < 0) {
+    long r = sc6(56, -100, (long)"/dev/null", 0, 0, 0, 0); /* openat */
+    if (r >= 0) null_fd = (int)r;
+  }
+}
+
+/* pin every number below max_seen that the listing did not contain */
+static void fill_gaps(void) {
+  if (null_fd < 0) return;
+  int pinned = 0;
+  for (int fd = 3; fd <= max_seen && fd < MAX_FD; fd++) {
+    if (seen[fd]) continue;
+    if (sc6(24, null_fd, fd, 0, 0, 0, 0) >= 0) pinned++; /* dup3 */
+  }
+  if (pinned) {
+    putstr("FDSHIM pinned ");
+    putnum(pinned);
+    putstr(" gaps up to ");
+    putnum(max_seen);
+    putstr("\n");
+  }
+  for (int i = 0; i < MAX_FD; i++) seen[i] = 0;
+  max_seen = 0;
 }
 
 void* opendir(const char* path) {
@@ -115,8 +147,6 @@ void* opendir(const char* path) {
       marked[nmarked++] = d;
       putstr("FDSHIM fd-dir ");
       putstr(path);
-      putstr(" d=");
-      putnum(marked_fd[nmarked - 1]);
       putstr("\n");
     }
   }
@@ -137,26 +167,89 @@ int closedir(void* d) {
 void* readdir(void* d) {
   init();
   if (!real_readdir) return 0;
-  int dirfd_num = -1;
+  int is_marked = 0;
   for (int i = 0; i < nmarked; i++) {
-    if (marked[i] == d) dirfd_num = marked_fd[i];
+    if (marked[i] == d) is_marked = 1;
   }
+  if (!is_marked) return real_readdir(d);
   for (;;) {
     void* e = real_readdir(d);
-    if (!e || dirfd_num < 0) return e;
+    if (!e) {
+      fill_gaps();
+      return 0;
+    }
     struct dirent_compat* de = (struct dirent_compat*)e;
     long fd = to_long(de->d_name);
     if (fd < 0) return e;
-    putstr("FDSHIM entry ");
-    putstr(de->d_name);
-    if (fd == dirfd_num) {
-      putstr(" dirfd\n");
-      continue;
+    if (fd < MAX_FD) {
+      seen[fd] = 1;
+      if ((int)fd > max_seen) max_seen = (int)fd;
     }
-    if (sc6(25, fd, 1, 0, 0, 0, 0) >= 0) {
-      putstr(" open\n");
-      return e;
-    }
-    putstr(" stale\n");
+    return e;
   }
+}
+/* ---- raw getdents64 path (libcore lists /proc without readdir) ---- */
+
+static long (*real_getdents64)(int, void*, ulong);
+
+static int fd_name(int fd, char* out) {
+  char tmp[12];
+  int k = 0;
+  int v = fd;
+  if (fd == 0) tmp[k++] = '0';
+  while (v > 0) {
+    tmp[k++] = (char)('0' + (v % 10));
+    v /= 10;
+  }
+  for (int i = 0; i < k; i++) out[i] = tmp[k - 1 - i];
+  out[k] = 0;
+  return k;
+}
+
+static int fd_is_fd_dir(int fd) {
+  char path[40];
+  const char* pre = "/proc/self/fd/";
+  int i = 0;
+  while (pre[i]) {
+    path[i] = pre[i];
+    i++;
+  }
+  i += fd_name(fd, path + i);
+  char buf[256];
+  long r = sc6(78, -100, (long)path, (long)buf, 255, 0, 0); /* readlinkat */
+  if (r <= 0 || r > 255) return 0;
+  buf[r] = 0;
+  return ends_with(buf, "/fd");
+}
+
+static void note_entries(void* dirp, long n) {
+  char* base = (char*)dirp;
+  long off = 0;
+  while (off + 19 <= n) {
+    struct dirent_compat* d = (struct dirent_compat*)(base + off);
+    if (d->d_reclen < 19 || off + d->d_reclen > n) break;
+    long fd = to_long(d->d_name);
+    if (fd >= 0 && fd < MAX_FD) {
+      seen[fd] = 1;
+      if ((int)fd > max_seen) max_seen = (int)fd;
+    }
+    off += d->d_reclen;
+  }
+}
+
+long getdents64(int fd, void* dirp, ulong count) {
+  init();
+  if (!real_getdents64) {
+    void* h = dlopen("/system/lib64/libc.so", 6);
+    if (h) real_getdents64 = (long (*)(int, void*, ulong))dlsym(h, "getdents64");
+  }
+  if (!real_getdents64) return -1;
+  long n = real_getdents64(fd, dirp, count);
+  if (!fd_is_fd_dir(fd)) return n;
+  if (n > 0) {
+    note_entries(dirp, n);
+  } else {
+    fill_gaps();
+  }
+  return n;
 }
