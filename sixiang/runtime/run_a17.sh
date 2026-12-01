@@ -28,4 +28,6 @@ export ANDROID_ROOT=/system ANDROID_DATA=/data
 [ -n "$ANDROID_TZDATA_ROOT" ] || export ANDROID_TZDATA_ROOT=/apex/com.android.tzdata
 # The property area is reached through libc's patched PROP_AREA_DIR
 # (/tmp/a17/propsarea), not through fd 3.
+export VB17_START_DRIVER=1
+export VB17_DIR=/tmp/vbinder
 exec ${ZSOCKEXEC:-/tmp/zsockexec} "$@"
