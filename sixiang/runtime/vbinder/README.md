@@ -43,16 +43,30 @@ calls `virtual_binder_open`/`virtual_binder_mmap`/`virtual_binder_ioctl`
 directly gets `fd`, a shared arena and `BINDER_VERSION=8` from the 17
 servicemanager.  So the driver accepts external filps and ioctls.
 
-The end-to-end transaction is proven with the 8.1 client instead:
+The end-to-end transaction is now proven both ways:
 
 ```
 # 8.1 servicemanager (patched to /tmp/vbinder) + 8.1 service client
 service8 list
 Found 0 services:
+
+# 8.1 servicemanager + Android 17 client
+cmd -l
+Currently running services:
 ```
 
-That is a real `listServices` transaction through the userspace driver with a
-reply.  Remaining work: make 17 libbinder issue that transaction.  `cmd -l`
-with the shim opens/mmaps but then spins before its first `BC_TRANSACTION`
-(its own thread-pool startup was stubbed out for the probe); `service` (17)
-stalls earlier in liblog.  Neither is a driver failure.
+The 17 client sends `BC_TRANSACTION` (write_size 68), the driver delivers it to
+the 8.1 servicemanager, and `cmd` prints the reply.  The missing piece was
+libbinder's `ProcessState`: 17 libbinder waits for the property
+`servicemanager.ready` before its first transaction (we saw it futex-waiting
+inside the `properties_serial` mapping).  A static property area never has that
+property, so `vb17.c` stubs `android::base::WaitForProperty` and
+`WaitForPropertyCreation`.  For production this should instead be set in the
+generated property area or handled by a real property service.
+
+Remaining: the **17** servicemanager still does not answer clients -- it
+becomes context manager, sends `BC_ENTER_LOOPER`, and its binder looper thread
+disappears instead of blocking on the driver.  The 8.1 servicemanager is a
+working context manager for 17 clients, so booting the 17 framework can use it
+while that thread issue is fixed.  Next: boot `zygote`/`system_server` with the
+shim and the 8.1 service manager.

@@ -182,3 +182,16 @@ unsigned int selinux_status_policyload(void){ return 1; }
 int selinux_status_updated(void){ return 0; }
 void selinux_status_close(void){ }
 int is_selinux_enabled(void){ return 0; }
+/* Android 17 libbinder gates clients on the `servicemanager.ready` property,
+ * which a static property area never gets.  The probe returns "ready". */
+int vb17_wait_for_property(void* name, void* value, long timeout)
+    __asm__("_ZN7android4base15WaitForPropertyERKNSt3__112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_NS1_6chrono8durationIxNS1_5ratioILl1ELl1000EEEEE");
+int vb17_wait_for_property(void* name, void* value, long timeout) {
+    (void)name; (void)value; (void)timeout; return 1;
+}
+
+int vb17_wait_for_property_creation(void* name, long timeout)
+    __asm__("_ZN7android4base23WaitForPropertyCreationERKNSt3__112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEENS1_6chrono8durationIxNS1_5ratioILl1ELl1000EEEEE");
+int vb17_wait_for_property_creation(void* name, long timeout) {
+    (void)name; (void)timeout; return 1;
+}

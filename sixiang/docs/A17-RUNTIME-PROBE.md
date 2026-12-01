@@ -154,24 +154,23 @@ back to `BINDER_SET_CONTEXT_MGR` and **succeeds**, then stays in its looper.
 The process no longer aborts with "Binder ioctl to become context manager
 failed".
 
-Verified round-trip: the 8.1 `service` client, pointed at the 8.1
-`servicemanager` over the same driver, completes a real `listServices`
-transaction:
+Verified round-trip in both directions:
 
 ```
-service8 list
+service8 list     # 8.1 client
 Found 0 services:
+
+cmd -l            # Android 17 client
+Currently running services:
 ```
 
-and a 17 process calling `virtual_binder_open`/`virtual_binder_mmap`/
-`virtual_binder_ioctl` directly gets a filp, a shared arena and
-`BINDER_VERSION=8` from the 17 servicemanager. The driver accepts external
-clients and ioctls.
+The 17 client sends `BC_TRANSACTION` (68 bytes) and gets the reply.  The
+blocker was `ProcessState` waiting for the property `servicemanager.ready`
+(futex inside the `properties_serial` mapping); `vb17.c` now stubs
+`android::base::WaitForProperty`.  The proper fix is to set that property in
+the generated arena or implement a property service.
 
-Still blocked: 17 libbinder's own startup path never issues the first
-`BC_TRANSACTION` in this environment. `cmd -l` opens, mmaps, then spins (its
-`ProcessState::startThreadPool` was stubbed out for the probe, so it is not
-the thread pool); `service` stalls in liblog before opening binder. Neither
-failure is in the vbinder driver. The next N4 step is to get a minimal 17
-client to transact (call `BpServiceManager` through 8.1 libbinder, or fix the
-17 `cmd` startup), then repeat for `zygote`/`system_server`.
+Still blocked: the **17** servicemanager becomes context manager but its
+looper thread disappears after `BC_ENTER_LOOPER`, so it never answers clients.
+The 8.1 servicemanager serves 17 clients, so the next step is to boot
+`zygote`/`system_server` against it while fixing the 17 looper.
