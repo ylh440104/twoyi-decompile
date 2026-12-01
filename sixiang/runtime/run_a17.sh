@@ -26,5 +26,6 @@ export ANDROID_ROOT=/system ANDROID_DATA=/data
 [ -n "$ANDROID_ART_ROOT" ] || export ANDROID_ART_ROOT=/apex/com.android.art
 [ -n "$ANDROID_I18N_ROOT" ] || export ANDROID_I18N_ROOT=/apex/com.android.i18n
 [ -n "$ANDROID_TZDATA_ROOT" ] || export ANDROID_TZDATA_ROOT=/apex/com.android.tzdata
-exec 3< "${PROP_AREA:-/tmp/a17/dev/__properties__}"
-exec "$@"
+# The property area is reached through libc's patched PROP_AREA_DIR
+# (/tmp/a17/propsarea), not through fd 3.
+exec ${ZSOCKEXEC:-/tmp/zsockexec} "$@"
