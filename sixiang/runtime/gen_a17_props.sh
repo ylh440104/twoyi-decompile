@@ -88,6 +88,20 @@ if [ -d "$ROOT/dev/__properties__" ]; then
     # Same libc property path servicemanager uses; proves the area works.
     timeout 8 chroot "$ROOT" /system/bin/getprop ro.build.version.sdk \
         > "$OUT/getprop.txt" 2>&1 || true
+
+    # App-side /dev rewrite: patch the 19-byte property path in bionic and
+    # keep the area on fd 3. Remove /dev/__properties__ so a success can only
+    # come through the fd.
+    cp "$ROOT/system/lib64/libc.so" "$ROOT/system/lib64/libc.so.orig"
+    python3 "$REPO/sixiang/runtime/patch_a17_libc.py" \
+        "$ROOT/system/lib64/libc.so" > "$OUT/patch.log" 2>&1 || true
+    exec 3< "$OUT/__properties__"
+    rm -rf "$ROOT/dev/__properties__"
+    timeout 8 chroot "$ROOT" /system/bin/getprop ro.build.version.sdk \
+        > "$OUT/getprop-fd3.txt" 2>&1 || true
+    timeout 8 chroot "$ROOT" /system/bin/servicemanager \
+        > "$OUT/servicemanager.log" 2>&1 || true
+    exec 3<&-
     echo "OK: $(du -sh "$OUT/__properties__" | cut -f1)"
 else
     echo "MISSING /dev/__properties__" >&2
