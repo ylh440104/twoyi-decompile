@@ -498,3 +498,29 @@ the zygote preload path (boot class loader namespace), not on the library
 itself.  Reproduces with `-Xusejit:false`, `-Ximage:/nonexistent.art`, with and
 without `--start-system-server`, and with a two-class `preloaded-classes` list,
 so it is not the image, the JIT, the fork or `preloadClasses`.
+
+### Bisect: `framework-statsd.jar` is the trigger
+
+Starting from the 14 core jars and adding the APEX `BOOTCLASSPATH` entries one
+group at a time (see the throw-away `try2.sh` harness), the failure splits
+cleanly:
+
+| extra boot jars | result |
+|---|---|
+| none / first 18 / second half except statsd | `NoClassDefFoundError` (class missing) |
+| `framework-statsd.jar` alone | **SIGSEGV** |
+
+So the class that the boot-loader lookup needs lives in `framework-statsd.jar`,
+and loading that jar also triggers the crash.  The jar contains
+`com.android.internal.statsd.StatsdStatsLog` with the generated
+`loadNativeLibrary` / `loadNativeLibrary$ravenwood` helpers, i.e. a boot-classpath
+class whose `<clinit>` calls `System.loadLibrary`.  `libstats_jni.so`,
+`libstatspull.so` and `libstatssocket.so` were copied from the statsd APEX into
+`/system/lib64` and `dlopen`ing them from a plain process works, so the library
+itself is fine; the failure is in ART's `JVM_NativeLoad` path for a boot
+classloader caller.
+
+Disassembly of `JVM_NativeLoad` shows the fault is `ldr x24, [x8, #632]` with
+`x8 == 0`, which is exactly why the fault address is `0x278` (632).  The value
+comes from a global loaded at `.data.rel.ro+0x240`, so the object that should
+have been initialised before the call is null.
