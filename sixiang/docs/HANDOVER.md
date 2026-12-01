@@ -47,22 +47,25 @@
 > - `GuestApkLibs` 解出 `lib/<abi>/*.so` 并同时交给 `DexClassLoader` 和
 >   `ApplicationInfo.nativeLibraryDir`。
 > - `GuestApps`/`AppsActivity`：扫描 `files/guestapps`、安装（SAF 或文件路径）、运行、删除。
-> - `GuestParent` 拦截 guest 的 `finish()`/3 参与 4 参 `startActivityFromChild`；guest 调用
->   `startActivity` 后，宿主用 `GuestAppActivity` 载入目标 Activity（也可直接指定 Activity）。
->   样张 APK 使用真实 `res/layout` + `R.id` + `strings`。
+> - `GuestParent` 拦截 guest 的 `finish()`/3 参与 4 参 `startActivityFromChild`。guest 的
+>   `startActivity` 在**同一个容器**里换页：当前 Activity 暂停、内容移除，目标 Activity
+>   创建后入栈；`finish()`/返回键弹栈并恢复上一个 Activity。`startActivityForResult`
+>   的结果由容器回送（尚未单独断言）。`GuestAppActivity` 也复用 `GuestAppRuntime`，
+>   不再带第二份加载器。样张 APK 使用真实 `res/layout` + `R.id` + `strings`。
 >
-> 验证：`sixiang-ui` run `46554184963` 为 **16/16 PASS**。最后一项现在走真实的
-> guest `startActivity`：冷启 `MainActivity`（`--ez sixiang.second true`）后，样张
-> `MainActivity.startActivity` → `GuestParent.startActivityFromChild` →
-> `GuestAppActivity` 载入 `SecondActivity`；`logcat.txt` 的链条是
-> `parent startActivityFromChild ... /.SecondActivity` → `startGuestIntent ... apk=sample`
-> → `GuestAppActivity onCreate ... activity=io.sixiang.sample.SecondActivity` →
-> `GuestSample SECOND OK`。其余 PASS 包括 `a real APK Activity ran inside the app`、
+> 验证：`sixiang-ui` run `46562889133` 为 **17/17 PASS**。多 Activity 链路：
+> 冷启 `MainActivity`（`--ez sixiang.second true`）→ 样张 `MainActivity.startActivity`
+> → `GuestParent.startActivityFromChild` → `GuestAppRuntime` 在容器内创建 `SecondActivity`
+> （`guest started: .../SecondActivity`，`ui-second.png`）→ 返回键弹栈并恢复
+> `MainActivity`（`guest resumed: .../MainActivity`，`ui-back.png`）；
+> `topResumedActivity` 始终是宿主 `io.sixiang/.MainActivity`，没有另开 `GuestAppActivity`。
+> 其余 PASS 包括 `a real APK Activity ran inside the app`、
 > `the guest PackageManager sees its own package`、`an APK was installed into the container`。
-> 代码提交 `c7e1d5f5`，APK 提交 `587b4c02`，APK 4,334,450 B，sha256
-> `7817ba33d6951e91868a33e0900425e6a8a8c610c67c7849a4c0e58b7c6db54c`。
+> 代码提交 `c2a497fe`，APK 提交 `d05cce67`，APK 4,334,450 B，sha256
+> `59659865f2d1ba92b1fdb0facd2a023f843330a04839b35da04d85d3b4d13aae`。
 >
-> 仍未实现：Services/Providers/多进程、split APK、完整 AOSP 栈。以上不阻塞现有单 Activity 应用容器。
+> 仍未实现：guest 自己重写的 `onBackPressed` 尚未分发（返回键由容器弹栈）；
+> Services/Providers/多进程、split APK、完整 AOSP 栈。
 
 ---
 
