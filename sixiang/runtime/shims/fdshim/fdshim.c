@@ -137,6 +137,54 @@ static void fill_gaps(void) {
   max_seen = 0;
 }
 
+static int starts_with(const char* s, const char* pre) {
+  for (int i = 0; pre[i]; i++) {
+    if (s[i] != pre[i]) return 0;
+  }
+  return 1;
+}
+
+static int fd_link(int fd, char* buf, long size) {
+  char path[40];
+  const char* pre = "/proc/self/fd/";
+  int i = 0;
+  while (pre[i]) {
+    path[i] = pre[i];
+    i++;
+  }
+  char num[12];
+  int k = 0;
+  int v = fd;
+  if (fd == 0) num[k++] = '0';
+  while (v > 0) {
+    num[k++] = (char)('0' + (v % 10));
+    v /= 10;
+  }
+  for (int j = k - 1; j >= 0; j--) path[i++] = num[j];
+  path[i] = 0;
+  return (int)sc6(78, -100, (long)path, (long)buf, size - 1, 0, 0);
+}
+
+/* keep sockets/pipes/anon inodes, replace everything else with /dev/null so
+ * the number stays stat-able when the zygote validates its descriptor table */
+static void pin_entry(int fd) {
+  if (fd < 3 || fd >= MAX_FD || fd == null_fd || null_fd < 0) return;
+  char buf[256];
+  int n = fd_link(fd, buf, sizeof buf);
+  if (n > 0) {
+    buf[n] = 0;
+    if (starts_with(buf, "socket:") || starts_with(buf, "anon_inode:") ||
+        starts_with(buf, "pipe:") || starts_with(buf, "/dev/")) {
+      return;
+    }
+  }
+  if (sc6(24, null_fd, fd, 0, 0, 0, 0) >= 0) {
+    putstr("FDSHIM pin ");
+    putnum(fd);
+    putstr("\n");
+  }
+}
+
 void* opendir(const char* path) {
   init();
   if (!real_opendir) return 0;
@@ -181,10 +229,12 @@ void* readdir(void* d) {
     struct dirent_compat* de = (struct dirent_compat*)e;
     long fd = to_long(de->d_name);
     if (fd < 0) return e;
+    { int self_fd = -1; for (int i2 = 0; i2 < nmarked; i2++) { if (marked[i2] == d) self_fd = marked_fd[i2]; } if (fd == self_fd) continue; }
     if (fd < MAX_FD) {
       seen[fd] = 1;
       if ((int)fd > max_seen) max_seen = (int)fd;
     }
+    pin_entry((int)fd);
     return e;
   }
 }
