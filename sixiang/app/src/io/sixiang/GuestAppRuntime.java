@@ -544,23 +544,13 @@ public class GuestAppRuntime {
         Log.i(TAG, "guest back stack=" + stack.size()
                 + " top=" + (r == null ? "none" : r.className));
         if (r == null) return false;
-        int before = stack.size();
-        try {
-            r.activity.onBackPressed();
-        } catch (Throwable t) {
-            /* A guest Activity has no real fragment host/activity record; if
-             * the framework default trips over that, finishing it is still
-             * the right answer for the back key. */
-            Log.w(TAG, "guest back", t);
-            try { r.activity.finish(); } catch (Throwable ignored) {}
-        }
-        Log.i(TAG, "guest back after stack=" + stack.size() + " before=" + before);
-        if (stack.size() != before) return !stack.isEmpty();
-        if (r.activity != null && r.activity.isFinishing()) {
-            finishTop();
-            return !stack.isEmpty();
-        }
-        return true;
+        /* Do not call Activity.onBackPressed() here. This Activity was built
+         * by hand and shares the host's window token; the framework default
+         * starts an exit transition on that token (finishAfterTransition)
+         * instead of calling finish(), which animates the host task to the
+         * launcher. The container pops its own stack instead. */
+        finishTop();
+        return !stack.isEmpty();
     }
 
     public void destroy() {
