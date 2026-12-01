@@ -242,6 +242,26 @@ for i in $(seq 1 40); do
     fi
     sleep 0.5
 done
+sleep 2
+adb exec-out screencap -p > "$OUT/ui-second.png" 2>/dev/null || true
+adb shell uiautomator dump /sdcard/ui-second.xml >/dev/null 2>&1
+adb pull /sdcard/ui-second.xml /tmp/ui-second.xml >>"$LOG" 2>&1 || true
+if [ -f /tmp/ui-second.xml ]; then
+    tr '>' '\n' < /tmp/ui-second.xml | grep -o 'text="[^"]*"' | sed 's/^text="//;s/"$//' \
+        | grep -v '^$' > "$OUT/ui-second.txt"
+    log "--- ui-second.txt ---"
+    cat "$OUT/ui-second.txt" | tee -a "$LOG"
+fi
+adb shell input keyevent 4
+sleep 2
+adb shell uiautomator dump /sdcard/ui-back.xml >/dev/null 2>&1
+adb pull /sdcard/ui-back.xml /tmp/ui-back.xml >>"$LOG" 2>&1 || true
+if [ -f /tmp/ui-back.xml ]; then
+    tr '>' '\n' < /tmp/ui-back.xml | grep -o 'text="[^"]*"' | sed 's/^text="//;s/"$//' \
+        | grep -v '^$' > "$OUT/ui-back.txt"
+    log "--- ui-back.txt ---"
+    cat "$OUT/ui-back.txt" | tee -a "$LOG"
+fi
 
 log ""
 log "== logcat (SiXiang) =="
@@ -390,14 +410,24 @@ if grep -q '已安装容器应用' "$OUT/logcat.txt" 2>/dev/null; then
 else
     log "FAIL: APK installation did not complete"
 fi
-# Multi-activity: the guest's startActivity must open a second guest Activity.
-if grep -q 'GuestSample SECOND OK' "$OUT/logcat.txt" 2>/dev/null; then
-    log "PASS: a second guest Activity started"
+# Multi-activity: the guest's startActivity must replace the content inside
+# the same container (a second host GuestAppActivity must not be launched).
+if grep -q 'GuestSample SECOND OK' "$OUT/logcat.txt" 2>/dev/null &&
+   grep -q 'SECOND ACTIVITY' "$OUT/ui-second.txt" 2>/dev/null &&
+   ! grep -q 'GuestAppActivity onCreate' "$OUT/logcat.txt" 2>/dev/null; then
+    log "PASS: a second guest Activity started in the same container"
     ok=$((ok + 1))
 else
-    log "FAIL: the second guest Activity did not start"
+    log "FAIL: the second guest Activity did not start in the container"
+fi
+# The guest's back stack must return to the first Activity, not close the app.
+if grep -q 'GUEST APP OK' "$OUT/ui-back.txt" 2>/dev/null; then
+    log "PASS: back returned to the previous guest Activity"
+    ok=$((ok + 1))
+else
+    log "FAIL: back did not return to the previous guest Activity"
 fi
 # The number below is the number of checks above: every PASS adds one, so a
 # single FAIL makes the count disagree and the step go red.
-[ "$ok" = "16" ] && exit 0
+[ "$ok" = "18" ] && exit 0
 exit 1

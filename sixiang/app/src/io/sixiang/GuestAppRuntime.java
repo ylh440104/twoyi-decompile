@@ -29,16 +29,20 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 
 import dalvik.system.DexClassLoader;
 
 /**
- * Runs one Activity from a guest APK inside a host ViewGroup.
+ * Runs the Activity stack of one guest APK inside a host ViewGroup.
  *
  * The guest is not installed. Its dex is loaded with DexClassLoader; a
- * ContextThemeWrapper supplies its package name, resources, theme and data
- * directories; the Activity is instantiated and its content view is inserted
- * into the container. This is the app half of the user-space container.
+ * ContextThemeWrapper per Activity supplies its package name, resources,
+ * theme and data directories; the Activity is instantiated and its content
+ * view is inserted into the container. A guest startActivity is served by
+ * this class too: the current content is paused and the target Activity is
+ * created in the same container, with a back stack and onActivityResult.
  */
 public class GuestAppRuntime {
 
@@ -52,11 +56,17 @@ public class GuestAppRuntime {
     private final Bundle extras;
 
     private String pkg;
-    private Activity guest;
-    private Window guestWindow;
+    private PackageInfo packageInfo;
+    private ApplicationInfo appInfo;
+    private DexClassLoader loader;
+    private Resources res;
     private Application guestApp;
-    private View guestContent;
-    private boolean resumed;
+
+    private final ArrayList<ActivityRecord> stack = new ArrayList<>();
+    private final ArrayDeque<Pending> pending = new ArrayDeque<>();
+    private boolean starting;
+    private boolean finishing;
+    private boolean destroyed;
 
     private GuestAppRuntime(Activity host, FrameLayout container,
                             String apkPath, String activityName,
@@ -106,39 +116,19 @@ public class GuestAppRuntime {
         String path = resolveApk();
         step("package");
         PackageManager pm = host.getPackageManager();
-        PackageInfo pi = pm.getPackageArchiveInfo(path,
+        packageInfo = pm.getPackageArchiveInfo(path,
                 PackageManager.GET_ACTIVITIES | PackageManager.GET_META_DATA);
-        if (pi == null || pi.applicationInfo == null) throw new Exception("bad apk: " + path);
-        ApplicationInfo ai = pi.applicationInfo;
-        pkg = pi.packageName;
-        ai.sourceDir = path;
-        ai.publicSourceDir = path;
-        String libDir = GuestApkLibs.extract(host, path, pi.packageName);
-        if (libDir != null) ai.nativeLibraryDir = libDir;
+        if (packageInfo == null || packageInfo.applicationInfo == null)
+            throw new Exception("bad apk: " + path);
+        appInfo = packageInfo.applicationInfo;
+        pkg = packageInfo.packageName;
+        appInfo.sourceDir = path;
+        appInfo.publicSourceDir = path;
+        String libDir = GuestApkLibs.extract(host, path, pkg);
+        if (libDir != null) appInfo.nativeLibraryDir = libDir;
+        step("package ok " + pkg);
 
-        String className = activityName;
-        if (className == null) {
-            if (pi.activities == null || pi.activities.length == 0)
-                throw new Exception("apk has no activity");
-            className = pi.activities[0].name;
-        }
-        ActivityInfo info = null;
-        if (pi.activities != null) {
-            for (ActivityInfo a : pi.activities) {
-                if (a.name.equals(className)) { info = a; break; }
-            }
-        }
-        if (info == null) {
-            info = new ActivityInfo();
-            info.packageName = pi.packageName;
-            info.name = className;
-            info.applicationInfo = ai;
-            info.exported = true;
-        }
-        if (info.applicationInfo == null) info.applicationInfo = ai;
-        step("package ok " + pi.packageName);
-
-        DexClassLoader loader = new DexClassLoader(path,
+        loader = new DexClassLoader(path,
                 host.getCodeCacheDir().getAbsolutePath(), libDir, host.getClassLoader());
         step("classloader");
 
@@ -151,77 +141,297 @@ public class GuestAppRuntime {
             Log.w(TAG, "framework-res", t);
         }
         addAssetPath.invoke(am, path);
-        Resources res = new Resources(am, host.getResources().getDisplayMetrics(),
+        res = new Resources(am, host.getResources().getDisplayMetrics(),
                 host.getResources().getConfiguration());
         step("resources");
 
-        GuestContext ctx = new GuestContext(host, loader, res, pi, pi.packageName);
-        int theme = info.theme != 0 ? info.theme : ai.theme;
-        if (theme != 0) ctx.setTheme(theme);
+        GuestContext appCtx = new GuestContext(host, loader, res, packageInfo, pkg);
+        int theme = appInfo.theme;
+        if (theme != 0) appCtx.setTheme(theme);
         step("context");
 
-        guestApp = makeApplication(loader, ai, ctx);
+        guestApp = makeApplication(loader, appInfo, appCtx);
         if (guestApp != null) {
             try { guestApp.onCreate(); } catch (Throwable t) { Log.w(TAG, "app onCreate", t); }
         }
         step("application");
 
-        guest = (Activity) loader.loadClass(className).newInstance();
-        step("activity " + className);
+        String className = activityName;
+        if (className == null) {
+            if (packageInfo.activities == null || packageInfo.activities.length == 0)
+                throw new Exception("apk has no activity");
+            className = packageInfo.activities[0].name;
+        }
+        openActivity(className, extras, -1);
+        drainPending();
+    }
+
+    private ActivityInfo activityInfo(String className) {
+        if (packageInfo.activities != null) {
+            for (ActivityInfo a : packageInfo.activities) {
+                if (a.name.equals(className)) {
+                    if (a.applicationInfo == null) a.applicationInfo = appInfo;
+                    return a;
+                }
+            }
+        }
+        ActivityInfo info = new ActivityInfo();
+        info.packageName = pkg;
+        info.name = className;
+        info.applicationInfo = appInfo;
+        info.exported = true;
+        return info;
+    }
+
+    /**
+     * Creates one guest Activity in the container and pushes it on the stack.
+     * A startActivity issued from onCreate/onResume is deferred until this
+     * method has finished, so the new Activity lands on top of the one that
+     * asked for it instead of being overwritten.
+     */
+    private void openActivity(String className, Bundle extra, int requestCode) throws Exception {
+        if (destroyed) return;
+        ActivityInfo info = activityInfo(className);
+        GuestContext ctx = new GuestContext(host, loader, res, packageInfo, pkg);
+        int theme = info.theme != 0 ? info.theme : appInfo.theme;
+        if (theme != 0) ctx.setTheme(theme);
+
+        ActivityRecord rec = new ActivityRecord();
+        rec.className = className;
+        rec.requestCode = requestCode;
+        rec.activity = (Activity) loader.loadClass(className).newInstance();
+        rec.intent = new Intent();
+        rec.intent.setComponent(new ComponentName(pkg, className));
+        if (extra != null) rec.intent.putExtras(extra);
 
         IBinder token = activityToken();
-        Intent guestIntent = new Intent();
-        guestIntent.setComponent(new ComponentName(pi.packageName, className));
-        if (extras != null) guestIntent.putExtras(extras);
-
-        setField(guest, "mBase", ctx);
-        setField(guest, "mResources", res);
-        setField(guest, "mApplication", guestApp);
-        setField(guest, "mIntent", guestIntent);
-        setField(guest, "mComponent", new ComponentName(pi.packageName, className));
-        setField(guest, "mActivityInfo", info);
-        setField(guest, "mMainThread", mainThread());
-        setField(guest, "mInstrumentation", new Instrumentation());
-        setField(guest, "mToken", token);
-        setField(guest, "mWindowManager", host.getWindowManager());
-        setField(guest, "mParent", new GuestParent(this));
+        setField(rec.activity, "mBase", ctx);
+        setField(rec.activity, "mResources", res);
+        setField(rec.activity, "mApplication", guestApp);
+        setField(rec.activity, "mIntent", rec.intent);
+        setField(rec.activity, "mComponent", new ComponentName(pkg, className));
+        setField(rec.activity, "mActivityInfo", info);
+        setField(rec.activity, "mMainThread", mainThread());
+        setField(rec.activity, "mInstrumentation", new Instrumentation());
+        setField(rec.activity, "mToken", token);
+        setField(rec.activity, "mWindowManager", host.getWindowManager());
+        setField(rec.activity, "mParent", new GuestParent(this));
         step("fields");
 
         Class<?> phoneWindow = Class.forName("com.android.internal.policy.PhoneWindow");
-        guestWindow = (Window) phoneWindow.getConstructor(Context.class).newInstance(ctx);
-        guestWindow.setCallback(guest);
+        rec.window = (Window) phoneWindow.getConstructor(Context.class).newInstance(ctx);
+        rec.window.setCallback(rec.activity);
         try {
             Method swm = Window.class.getMethod("setWindowManager",
                     WindowManager.class, IBinder.class, String.class);
-            swm.invoke(guestWindow, host.getWindowManager(), token, pi.packageName);
+            swm.invoke(rec.window, host.getWindowManager(), token, pkg);
         } catch (Throwable t) {
             Log.w(TAG, "setWindowManager", t);
         }
-        guestWindow.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+        rec.window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT);
-        setField(guest, "mWindow", guestWindow);
+        setField(rec.activity, "mWindow", rec.window);
         step("window");
-        attachFragments();
+        attachFragments(rec.activity);
 
-        call(guest, "onCreate", new Class[]{Bundle.class}, new Object[]{null});
-        step("guest onCreate");
-        call(guest, "onStart", new Class[0]);
-        call(guest, "onResume", new Class[0]);
-        resumed = true;
-        try { call(guest, "onPostResume", new Class[0]); } catch (Throwable t) { Log.w(TAG, "onPostResume", t); }
+        ActivityRecord prev = top();
+        if (prev != null) {
+            pauseRecord(prev);
+            if (prev.content != null && prev.content.getParent() == container)
+                container.removeView(prev.content);
+        }
 
-        int contentId = host.getResources().getIdentifier("content", "id", "android");
-        View content = guestWindow.findViewById(contentId);
-        if (content == null) content = guestWindow.getDecorView();
-        ViewParent parent = content.getParent();
-        if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(content);
-        content.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
-        guestContent = content;
-        container.addView(content, 0);
-        step("content added");
-        Log.i(TAG, "guest started: " + pi.packageName + "/" + className);
+        stack.add(rec);
+        starting = true;
+        try {
+            call(rec.activity, "onCreate", new Class[]{Bundle.class}, new Object[]{null});
+            step("guest onCreate");
+            call(rec.activity, "onStart", new Class[0]);
+            call(rec.activity, "onResume", new Class[0]);
+            rec.resumed = true;
+            try {
+                call(rec.activity, "onPostResume", new Class[0]);
+            } catch (Throwable t) {
+                Log.w(TAG, "onPostResume", t);
+            }
+
+            int contentId = host.getResources().getIdentifier("content", "id", "android");
+            View content = rec.window.findViewById(contentId);
+            if (content == null) content = rec.window.getDecorView();
+            ViewParent parent = content.getParent();
+            if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(content);
+            content.setLayoutParams(new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            rec.content = content;
+            container.addView(content, 0);
+            step("content added");
+        } catch (Exception e) {
+            stack.remove(rec);
+            destroyRecord(rec);
+            if (prev != null) {
+                if (prev.content != null && prev.content.getParent() == null)
+                    container.addView(prev.content, 0);
+                resumeRecord(prev);
+            }
+            throw e;
+        } finally {
+            starting = false;
+        }
+        Log.i(TAG, "guest started: " + pkg + "/" + className);
+    }
+
+    private void drainPending() {
+        while (!pending.isEmpty() && !destroyed && !starting) {
+            Pending p = pending.poll();
+            try {
+                openActivity(p.className, p.extras, p.requestCode);
+            } catch (Throwable t) {
+                Log.w(TAG, "guest activity " + p.className, t);
+            }
+        }
+    }
+
+    private String targetClass(Intent intent) {
+        ComponentName cn = intent.getComponent();
+        if (cn != null) {
+            return pkg.equals(cn.getPackageName()) ? cn.getClassName() : null;
+        }
+        if (intent.getPackage() != null && pkg.equals(intent.getPackage())) {
+            return packageInfo.activities != null && packageInfo.activities.length > 0
+                    ? packageInfo.activities[0].name : null;
+        }
+        return null;
+    }
+
+    void startGuestIntent(Intent intent) {
+        startGuestIntent(intent, -1);
+    }
+
+    void startGuestIntent(Intent intent, int requestCode) {
+        Log.i(TAG, "startGuestIntent " + intent + " pkg=" + pkg + " apk=" + apkPath);
+        final String className = targetClass(intent);
+        if (className == null) {
+            try {
+                host.startActivity(intent);
+            } catch (Throwable t) {
+                Log.w(TAG, "host intent", t);
+            }
+            return;
+        }
+        Pending p = new Pending(className,
+                intent.getExtras() != null ? intent.getExtras() : new Bundle(), requestCode);
+        if (starting) {
+            pending.add(p);
+            return;
+        }
+        try {
+            openActivity(p.className, p.extras, p.requestCode);
+            drainPending();
+        } catch (Throwable t) {
+            Log.w(TAG, "start guest activity " + className, t);
+        }
+    }
+
+    private ActivityRecord top() {
+        return stack.isEmpty() ? null : stack.get(stack.size() - 1);
+    }
+
+    private void pauseRecord(ActivityRecord r) {
+        if (r == null || !r.resumed) return;
+        r.resumed = false;
+        try { call(r.activity, "onPause", new Class[0]); } catch (Throwable ignored) {}
+        try { call(r.activity, "onStop", new Class[0]); } catch (Throwable ignored) {}
+    }
+
+    private void resumeRecord(ActivityRecord r) {
+        if (r == null || r.resumed) return;
+        try { call(r.activity, "onStart", new Class[0]); } catch (Throwable ignored) {}
+        try { call(r.activity, "onResume", new Class[0]); } catch (Throwable ignored) {}
+        try { call(r.activity, "onPostResume", new Class[0]); } catch (Throwable ignored) {}
+        r.resumed = true;
+    }
+
+    private void destroyRecord(ActivityRecord r) {
+        if (r == null) return;
+        pauseRecord(r);
+        try { call(r.activity, "onDestroy", new Class[0]); } catch (Throwable ignored) {}
+        if (r.content != null) {
+            ViewParent p = r.content.getParent();
+            if (p instanceof ViewGroup) ((ViewGroup) p).removeView(r.content);
+            r.content = null;
+        }
+        r.activity = null;
+        r.window = null;
+    }
+
+    /** Pops the top guest Activity; the caller usually is Activity.finish(). */
+    void finishTop() {
+        if (finishing) return;
+        if (stack.isEmpty()) {
+            finishCurrent();
+            return;
+        }
+        finishing = true;
+        try {
+            ActivityRecord done = stack.remove(stack.size() - 1);
+            int resultCode = resultCode(done.activity);
+            Intent resultData = resultData(done.activity);
+            destroyRecord(done);
+            if (stack.isEmpty()) {
+                finishCurrent();
+                return;
+            }
+            ActivityRecord prev = top();
+            if (prev.content != null && prev.content.getParent() == null)
+                container.addView(prev.content, 0);
+            resumeRecord(prev);
+            if (done.requestCode >= 0)
+                deliverResult(prev.activity, done.requestCode, resultCode, resultData);
+        } finally {
+            finishing = false;
+        }
+    }
+
+    private void deliverResult(Activity target, int requestCode, int resultCode, Intent data) {
+        try {
+            call(target, "onActivityResult",
+                    new Class[]{int.class, int.class, Intent.class},
+                    requestCode, resultCode, data);
+        } catch (Throwable t) {
+            Log.w(TAG, "onActivityResult", t);
+        }
+    }
+
+    private static int resultCode(Activity a) {
+        try {
+            Field f = field(Activity.class, "mResultCode");
+            f.setAccessible(true);
+            return f.getInt(a);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private static Intent resultData(Activity a) {
+        try {
+            Field f = field(Activity.class, "mResultData");
+            f.setAccessible(true);
+            return (Intent) f.get(a);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Field field(Class<?> c, String name) throws NoSuchFieldException {
+        while (c != null) {
+            try {
+                return c.getDeclaredField(name);
+            } catch (NoSuchFieldException e) {
+                c = c.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(name);
     }
 
     private Application makeApplication(DexClassLoader loader, ApplicationInfo ai, Context ctx) {
@@ -264,21 +474,11 @@ public class GuestAppRuntime {
         }
     }
 
-    private void attachFragments() {
+    private void attachFragments(Activity activity) {
         try {
-            Field f = null;
-            Class<?> c = Activity.class;
-            while (c != null) {
-                try {
-                    f = c.getDeclaredField("mFragments");
-                    break;
-                } catch (NoSuchFieldException e) {
-                    c = c.getSuperclass();
-                }
-            }
-            if (f == null) return;
+            Field f = field(Activity.class, "mFragments");
             f.setAccessible(true);
-            Object fc = f.get(guest);
+            Object fc = f.get(activity);
             if (fc == null) return;
             Method m = fc.getClass().getDeclaredMethod("attachHost", Fragment.class);
             m.setAccessible(true);
@@ -329,44 +529,38 @@ public class GuestAppRuntime {
     }
 
     public void pause() {
-        if (!resumed) return;
-        resumed = false;
-        try { call(guest, "onPause", new Class[0]); } catch (Throwable ignored) {}
-        try { call(guest, "onStop", new Class[0]); } catch (Throwable ignored) {}
+        pauseRecord(top());
     }
 
     public void resume() {
-        if (resumed || guest == null) return;
-        try { call(guest, "onStart", new Class[0]); } catch (Throwable ignored) {}
-        try { call(guest, "onResume", new Class[0]); } catch (Throwable ignored) {}
-        resumed = true;
+        resumeRecord(top());
     }
 
     public boolean back() {
-        if (guest == null) return false;
+        ActivityRecord r = top();
+        if (r == null) return false;
+        int before = stack.size();
         try {
-            guest.onBackPressed();
-            if (guest.isFinishing()) return false;
-            return true;
+            r.activity.onBackPressed();
         } catch (Throwable t) {
-            return false;
+            Log.w(TAG, "guest back", t);
         }
+        if (stack.size() != before) return !stack.isEmpty();
+        if (r.activity != null && r.activity.isFinishing()) {
+            finishTop();
+            return !stack.isEmpty();
+        }
+        return true;
     }
 
     public void destroy() {
-        if (guest == null) return;
-        try { if (resumed) call(guest, "onPause", new Class[0]); } catch (Throwable ignored) {}
-        try { if (resumed) call(guest, "onStop", new Class[0]); } catch (Throwable ignored) {}
-        try { call(guest, "onDestroy", new Class[0]); } catch (Throwable ignored) {}
-        if (guestContent != null) {
-            ViewParent p = guestContent.getParent();
-            if (p instanceof ViewGroup) ((ViewGroup) p).removeView(guestContent);
-        }
-        guestContent = null;
-        guest = null;
-        guestWindow = null;
+        destroyed = true;
+        for (int i = stack.size() - 1; i >= 0; i--) destroyRecord(stack.get(i));
+        stack.clear();
+        pending.clear();
         guestApp = null;
-        resumed = false;
+        res = null;
+        loader = null;
     }
 
     void finishCurrent() {
@@ -374,27 +568,26 @@ public class GuestAppRuntime {
         else host.finish();
     }
 
-    void startGuestIntent(Intent intent) {
-        Log.i(TAG, "startGuestIntent " + intent + " pkg=" + pkg + " apk=" + apkPath);
-        ComponentName cn = intent.getComponent();
-        if (cn == null && intent.getPackage() != null && pkg.equals(intent.getPackage())) {
-            Intent i = new Intent(host, GuestAppActivity.class);
-            i.putExtra("apk", apkPath);
-            host.startActivity(i);
-            return;
+    private static final class Pending {
+        final String className;
+        final Bundle extras;
+        final int requestCode;
+
+        Pending(String className, Bundle extras, int requestCode) {
+            this.className = className;
+            this.extras = extras;
+            this.requestCode = requestCode;
         }
-        if (cn != null && pkg.equals(cn.getPackageName())) {
-            Intent i = new Intent(host, GuestAppActivity.class);
-            i.putExtra("apk", apkPath);
-            i.putExtra("activity", cn.getClassName());
-            host.startActivity(i);
-            return;
-        }
-        try {
-            host.startActivity(intent);
-        } catch (Throwable t) {
-            Log.w(TAG, "host intent", t);
-        }
+    }
+
+    private static final class ActivityRecord {
+        Activity activity;
+        Window window;
+        View content;
+        Intent intent;
+        String className;
+        int requestCode;
+        boolean resumed;
     }
 
     static class GuestParent extends Activity {
@@ -406,20 +599,20 @@ public class GuestAppRuntime {
 
         @Override
         public void finishFromChild(Activity child) {
-            rt.finishCurrent();
+            rt.finishTop();
         }
 
         @Override
         public void startActivityFromChild(Activity child, Intent intent,
                                            int requestCode, Bundle options) {
-            rt.startGuestIntent(intent);
+            rt.startGuestIntent(intent, requestCode);
         }
 
         @Override
         public void startActivityFromChild(Activity child, Intent intent,
                                            int requestCode) {
             Log.i(TAG, "parent startActivityFromChild " + intent);
-            rt.startGuestIntent(intent);
+            rt.startGuestIntent(intent, requestCode);
         }
     }
 
