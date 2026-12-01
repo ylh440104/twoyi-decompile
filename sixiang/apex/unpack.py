@@ -50,10 +50,7 @@ def file_type(path):
 
 def to_raw(src, dst):
     """sparse -> raw；失败则原样复制。"""
-    try:
-        rc, _ = sh(['simg2img', src, dst])
-    except FileNotFoundError:
-        rc = 1
+    rc, _ = sh(['simg2img', src, dst])
     if rc != 0 or not os.path.exists(dst) or os.path.getsize(dst) == 0:
         shutil.copyfile(src, dst)
     return dst
