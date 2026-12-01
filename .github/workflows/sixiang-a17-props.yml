@@ -5,6 +5,10 @@ name: Android 17 property area
 # job runs the real init in a chroot with sudo, then keeps the resulting area.
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'sixiang/runtime/gen_a17_props.sh'
+      - '.github/workflows/sixiang-a17-props.yml'
 
 permissions:
   contents: write
