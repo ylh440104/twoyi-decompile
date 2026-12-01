@@ -311,3 +311,18 @@ whose parent is `default`. The linker therefore loads a second libc, and libc's
 IE-model TLS relocations are illegal for a dlopened library. The next fix is to
 make both namespaces share one libc (parent/links in `/linkerconfig/ld.config.txt`
 or the namespace name nativeloader passes to `android_create_namespace`).
+
+Tried and rejected while chasing the double load:
+
+- giving `namespace.default` a `links = system` entry (plus the mandatory
+  `namespace.default.link.system.shared_libs = ...`): the config parses, the raw
+  library lookup still reports `find_loaded_library_by_soname failed`;
+- renaming the class loader namespace parent (`nativeloader` string patched to
+  `system`) and stubbing `CreateClassLoaderNamespace`: identical failure, so the
+  namespace is not the only factor;
+- preloading `libandroid.so` moves the same error to `libaaudio.so`.
+
+Two broken self-referential symlinks in `system/lib64` were found and fixed on
+the way: `libc++.so` and `libbase.so` (they now point into the ART and adbd
+APEXes). A self-referential `libc++.so` is also why an executable that does not
+match any `dir.*` mapping cannot start.
