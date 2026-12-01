@@ -734,3 +734,23 @@ to `Socket name not allowlisted :  (fd=3)` (empty name), and forcing
 `FileDescriptorAllowlist::IsAllowed()` to true leads to `dup3(-1)` later on.
 Next step: make `GetSocketName()` fill the name from `readlink(/proc/self/fd/N)`
 or find out why fd 3 is not the socket bound by `zsockexec`.
+
+### Update: binder is up, ART stop-the-world is the next wall
+
+With `VB17_START_DRIVER=1` the guest starts the 8.1 userspace binder driver
+(`VR17 driver r=0`) and Android 17's system_server finally opens `/dev/binder`
+and enters `ProcessState`.  The next abort is an ART one:
+
+```
+Failed to reach single-threaded state: wait_time = 6969
+```
+
+from `art::ThreadList::SuspendAll(const char*, bool)` (`libart.so+0x20c084`, the
+message lives at `libart.so+0x90630`).  The likely cause is a thread created by
+the userspace binder driver that blocks in a syscall proot cannot interrupt, so
+the suspend barrier never completes.  Two ways forward:
+
+1. run the vbinder driver in its own process (clients then only connect) so
+   system_server does not own an unsuspendable driver thread;
+2. patch the timeout branch in `ThreadList::SuspendAll()` to log instead of
+   aborting.
