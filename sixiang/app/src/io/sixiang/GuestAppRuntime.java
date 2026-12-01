@@ -413,6 +413,12 @@ public class GuestAppRuntime {
                                            int requestCode, Bundle options) {
             rt.startGuestIntent(intent);
         }
+
+        @Override
+        public void startActivityFromChild(Activity child, Intent intent,
+                                           int requestCode) {
+            rt.startGuestIntent(intent);
+        }
     }
 
     static class GuestContext extends android.view.ContextThemeWrapper {
