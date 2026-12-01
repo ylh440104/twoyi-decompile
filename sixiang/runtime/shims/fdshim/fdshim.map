@@ -6,4 +6,5 @@ LIBC {
     getdents64;
     readlinkat;
     readlink;
+    getsockname;
 };

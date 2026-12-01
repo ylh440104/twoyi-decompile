@@ -392,4 +392,33 @@ long readlink(const char* path, char* buf, ulong size) {
   int fd = parse_fd_path(path);
   if (fd < 0) return r;
   return synth_socket_link(fd, buf, size);
+}/* ---- getsockname for descriptors proot refuses to describe ---------- */
+
+static int (*real_getsockname)(int, void*, unsigned int*);
+
+int getsockname(int fd, void* addr, unsigned int* len) {
+  init();
+  if (!real_getsockname) {
+    void* h = dlopen("/system/lib64/libc.so", 6);
+    if (h) real_getsockname = (int (*)(int, void*, unsigned int*))dlsym(h, "getsockname");
+  }
+  if (!real_getsockname) return -1;
+  int r = real_getsockname(fd, addr, len);
+  if (r == 0) return 0;
+  char st[128];
+  if (sc6(80, fd, (long)st, 0, 0, 0, 0) == 0 && (*(unsigned int*)(st + 16) & 0xF000) == 0xC000) {
+    /* report an unnamed AF_UNIX socket; the caller then falls back to
+     * readlink(), which this shim answers with "socket:[inode]" */
+    unsigned short* family = (unsigned short*)addr;
+    *family = 1; /* AF_UNIX */
+    if (len) *len = 2;
+    putstr("FDSHIM synth getsockname ");
+    putnum(fd);
+    putstr("\n");
+    return 0;
+  }
+  putstr("FDSHIM getsockname failed ");
+  putnum(fd);
+  putstr("\n");
+  return r;
 }
