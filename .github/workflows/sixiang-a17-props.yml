@@ -2,7 +2,8 @@ name: Android 17 property area
 
 # init is the only reliable generator of the Android 17 /dev/__properties__
 # layout. proot cannot fake the writable tmpfs /dev that init needs, so this
-# job runs the real init in a chroot with sudo, then keeps the resulting area.
+# job runs the real init in a chroot on a native arm64 runner (no qemu-user
+# thread limit), then keeps the resulting area.
 on:
   workflow_dispatch:
   push:
@@ -15,7 +16,7 @@ permissions:
 
 jobs:
   props:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -24,10 +25,10 @@ jobs:
         run: |
           set -ux
           sudo apt-get update -qq || true
-          sudo apt-get install -y -qq qemu-user-static e2fsprogs zstd unzip curl || true
-          command -v qemu-aarch64-static
+          sudo apt-get install -y -qq e2fsprogs zstd unzip curl python3 || true
+          uname -m
           command -v debugfs
-          qemu-aarch64-static --version | head -1
+          command -v python3
 
       - name: Download CP2A GSI
         run: |

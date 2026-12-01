@@ -36,7 +36,12 @@ python3 "$REPO/sixiang/apex/unpack.py" "$IMG" "$ROOT" >/dev/null
 
 ln -sfn /apex/com.android.runtime/bin/linker64 "$ROOT/system/bin/linker64"
 mkdir -p "$ROOT/linkerconfig" "$ROOT/dev" "$ROOT/proc" "$ROOT/sys"
-cp /usr/bin/qemu-aarch64-static "$ROOT/qemu-aarch64-static"
+
+RUN=()
+if [ "$(uname -m)" != "aarch64" ]; then
+    cp /usr/bin/qemu-aarch64-static "$ROOT/qemu-aarch64-static"
+    RUN=(/qemu-aarch64-static)
+fi
 
 echo "== mounts =="
 mount -t tmpfs tmpfs "$ROOT/dev"
@@ -44,12 +49,12 @@ mount -t proc proc "$ROOT/proc"
 mount -t sysfs sysfs "$ROOT/sys"
 
 echo "== linkerconfig =="
-chroot "$ROOT" /qemu-aarch64-static /system/bin/linkerconfig --target /linkerconfig \
+chroot "$ROOT" "${RUN[@]}" /system/bin/linkerconfig --target /linkerconfig \
     > "$OUT/linkerconfig.log" 2>&1 || true
 ls -l "$ROOT/linkerconfig" >> "$OUT/linkerconfig.log" 2>&1 || true
 
 echo "== init =="
-timeout 25 chroot "$ROOT" /qemu-aarch64-static /system/bin/init \
+timeout 25 chroot "$ROOT" "${RUN[@]}" /system/bin/init \
     > "$OUT/init.log" 2>&1 || true
 
 echo "== collect =="
