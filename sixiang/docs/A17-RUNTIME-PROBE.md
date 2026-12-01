@@ -67,6 +67,23 @@ after `ProcessState` setup, in the property area: this host exposes an Android
 layout. That is a path-prefix/property-service gap in N3, not a missing
 library.
 
+## AOT: the GSI is already precompiled
+
+Twoyi ships AOT output to make the guest start instantly; the Android 17 GSI
+does the same. Extracting `/system/framework` with `debugfs` gives:
+
+```
+197.1M  system/framework
+82 .odex   127 .vdex   35 .art      (system/framework/oat/arm64)
+```
+
+plus 21 vdex under `system/app/*/oat/arm64` and 42 under
+`system/priv-app/*/oat/arm64` (the inventory already in
+`AOT-INVENTORY.md`). The runtime must keep this tree (`system/framework`,
+including `oat/arm64`) next to `system/bin` and `system/lib64`; there is no
+first-boot dex2oat for the framework. `sixiang/aot/extract_gsi_aot.sh`
+reproduces the extraction from `system.img` without root.
+
 ## What this changes
 
 - Android 17 `servicemanager` is runnable far enough to prove the loader path.
