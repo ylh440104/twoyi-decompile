@@ -205,4 +205,25 @@ int vb17_wait_for_property_creation(void* name, long timeout)
     __asm__("_ZN7android4base23WaitForPropertyCreationERKNSt3__112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEENS1_6chrono8durationIxNS1_5ratioILl1ELl1000EEEEE");
 int vb17_wait_for_property_creation(void* name, long timeout) {
     (void)name; (void)timeout; return 1;
+}/* epoll: Android 17 loopers wait in epoll_wait(); the 8.1 driver signals a
+ * separate eventfd, so a client's binder fd has to be registered as that
+ * eventfd.  Raw syscall only - calling the libc symbol via dlsym would resolve
+ * back to this wrapper and recurse.  The driver process (VB17_START_DRIVER)
+ * keeps its own descriptors untouched. */
+int epoll_ctl(int epfd, int op, int fd, void* ev) {
+  if (!driver_started && fd >= 0 && fd < MAXFD && vbfd[fd]) {
+    if (evfd_for[fd] < 0 && vb_setup_polling) {
+      int ef = -1;
+      if (vb_setup_polling(fd, &ef) == 0) evfd_for[fd] = ef;
+    }
+    if (evfd_for[fd] >= 0) {
+      logmsg("VB17 epoll_ctl fd=");
+      lognum(fd);
+      logmsg(" ef=");
+      lognum(evfd_for[fd]);
+      logmsg("\n");
+      return (int)sc6(21, epfd, op, evfd_for[fd], (long)ev, 0, 0);
+    }
+  }
+  return (int)sc6(21, epfd, op, fd, (long)ev, 0, 0);
 }
