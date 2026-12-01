@@ -6,12 +6,20 @@
 > 2026-11-29 接手复核：`cbe66e17` 的 UI job 实际是 failure；三处回归已修，
 > `sixiang-ui` run `46226590782` 为 11/11 PASS（含稳定 shell）。当前 APK 4,301,595 B，
 > sha256 `8ccdb59aa5dacff6b66edd330d7899fa2e48791811684a138a1d924844f9775e`（代码提交 `67553392`）。
+>
+> 2026-12-01 应用容器：真实 APK Activity 已能内嵌运行（`GuestAppRuntime`，
+> 自有 Resources/PackageManager/native 库路径）。`sixiang-ui` run `46549718169` 为 16/16 PASS；
+> 代码提交 `a64d865`，APK 提交 `a1fccf1c`，4,334,450 B，
+> sha256 `05c656c0c946f0574563af602fdb6c5358f42d93c7089467689cad1bacb217ac`。
 
 ## 1. 能用的东西
 
 | 能力 | 证据 |
 |---|---|
 | APK 可装可起，界面是容器形态（状态栏 / guest 画面 / 任务栏 / 最近 / 设置 / 终端 / 键盘） | CI `46226590782`（11/11 verdict，`ui-evidence` 分支 `ui.png`） |
+| 真实 APK 的 Activity 在容器内嵌窗口运行（DexClassLoader、APK Resources/Theme、`GuestPackageManager`、native lib 路径） | `sixiang-ui` `46549718169`：`PASS: a real APK Activity ran inside the app`、`PASS: the guest PackageManager sees its own package`；`ui-guest.png` |
+| 应用管理器：扫描/安装/运行/删除 `files/guestapps` 内的 APK | 同 run：`PASS: the guest APK manager found an installed app`、`PASS: an APK was installed into the container` |
+| 第二个 guest Activity（真实 `res/layout` + `R.id`）可加载 | 同 run：`PASS: a second guest Activity started` |
 | guest 画面由 **guest 自己合成**：`sx wms` 把每个窗口的 memfd surface 贴进宿主给的 buffer | `wms: frame 300 slot=0 windows=1 focus=0` |
 | 每个窗口是**独立 guest 进程 + 独立 surface** | `wms: window 0 'CLOCK' 200x120 pid=3880 at 26,50`、`app: window 'CLOCK' 200x120 pid=3880` |
 | 窗口可拖动（标题栏）、可切换（任务栏 chip）、可关闭（标题栏 `x` / app「关闭窗口」） | `wms: drag start window 0 'CLOCK'` → `wms: window 0 'CLOCK' moved to 26,152` |

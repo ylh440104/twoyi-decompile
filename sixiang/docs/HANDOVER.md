@@ -34,6 +34,32 @@
 > 核心缺口（未变）：SELinux/root、AOSP `init`/`zygote`/`system_server`/`SurfaceFlinger`、
 > 真实 `IServiceManager` AIDL 信封。以上仍不是本轮能补的代码。
 
+> **2026-12-01 应用容器（本轮新增）**
+>
+> 在无 root 的前提下，宿主进程现在能加载并运行**真实 APK 的 Activity**：
+> - `GuestAppRuntime` 用 `DexClassLoader` 加载 APK，创建带 APK Resources（`framework-res.apk` + APK）、
+>   主题、包名、私有数据目录和 `GuestPackageManager` 的 `ContextThemeWrapper`；
+>   实例化 Activity 后把 `android.R.id.content` 嵌进 `MainActivity` 的容器层（有 “SiXiang · 容器”
+>   标题栏与返回键），不是另开全屏 Activity。触摸/键盘由普通 View 事件进入 guest。
+> - `GuestPackageManager` 覆盖 `PackageManager` 的 94 个抽象方法：包信息、ActivityInfo、
+>   launch intent、application label/icon、installed lists、permission、uid、resolved intent
+>   按 guest 包回答，其余委托宿主。
+> - `GuestApkLibs` 解出 `lib/<abi>/*.so` 并同时交给 `DexClassLoader` 和
+>   `ApplicationInfo.nativeLibraryDir`。
+> - `GuestApps`/`AppsActivity`：扫描 `files/guestapps`、安装（SAF 或文件路径）、运行、删除。
+> - `GuestParent` 拦截 guest 的 `finish()`/3 参与 4 参 `startActivityFromChild`；`GuestAppActivity`
+>   可直接加载第二个 Activity。样张 APK 使用真实 `res/layout` + `R.id` + `strings`。
+>
+> 验证：`sixiang-ui` run `46549718169` 为 **16/16 PASS**，包括
+> `a real APK Activity ran inside the app`、`the guest PackageManager sees its own package`、
+> `an APK was installed into the container`、`a second guest Activity started`；
+> `ui-guest.png` 是内嵌窗口截图。代码提交 `a64d865`，APK 提交 `a1fccf1c`，
+> APK 4,334,450 B，sha256
+> `05c656c0c946f0574563af602fdb6c5358f42d93c7089467689cad1bacb217ac`。
+>
+> 仍未验证/未实现：`startActivity` 的**端到端**断言（本轮只直接加载了第二个 Activity）、
+> Services/Providers/多进程、split APK、完整 AOSP 栈。以上不阻塞现有单 Activity 应用容器。
+
 ---
 
 ## 0. 一句话结论
@@ -41,6 +67,8 @@
 **「完整实现两仪功能」没有完成。**
 
 已完成的是：一个能在本机跑起来、CI 有断言的**容器运行时 + 宿主界面**，
+一个在宿主进程内加载**真实 APK Activity** 的应用容器（`GuestAppRuntime`，
+无 root/无安装，自有 Resources、PackageManager、native 库路径），
 以及一套把 **AOSP 真 `init` 推到 `init.rc` 解析**的探针（但 `init` 起不了子服务）。
 
 未完成的是两仪的**核心**：SELinux 域切换、zygote、system_server、

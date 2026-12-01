@@ -230,10 +230,12 @@ adb shell am start -W -n "$APP/.AppsActivity" \
 sleep 2
 
 log ""
-log "== second guest Activity (direct host launch) =="
-adb shell am start -W -n "$APP/.GuestAppActivity" \
-    --es apk sample --es activity io.sixiang.sample.SecondActivity 2>&1 | tee -a "$LOG"
-sleep 3
+log "== second guest Activity via startActivity (fresh process) =="
+adb shell am force-stop io.sixiang 2>/dev/null || true
+sleep 1
+adb shell am start -W -n "$APP/.MainActivity" \
+    --es sixiang.apk sample --es sixiang.second true 2>&1 | tee -a "$LOG"
+sleep 6
 
 log ""
 log "== logcat (SiXiang) =="
