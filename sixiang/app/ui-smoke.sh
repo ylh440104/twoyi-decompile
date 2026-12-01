@@ -234,8 +234,14 @@ log "== second guest Activity via startActivity (fresh process) =="
 adb shell am force-stop io.sixiang 2>/dev/null || true
 sleep 1
 adb shell am start -W -n "$APP/.MainActivity" \
-    --es sixiang.apk sample --es sixiang.second true 2>&1 | tee -a "$LOG"
-sleep 6
+    --es sixiang.apk sample --ez sixiang.second true 2>&1 | tee -a "$LOG"
+for i in $(seq 1 40); do
+    if adb logcat -d -s SiXiang:V 2>/dev/null | grep -q 'GuestSample SECOND OK'; then
+        log "second Activity appeared after $((i * 5 / 10))s"
+        break
+    fi
+    sleep 0.5
+done
 
 log ""
 log "== logcat (SiXiang) =="
