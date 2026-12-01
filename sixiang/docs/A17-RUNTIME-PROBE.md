@@ -524,3 +524,23 @@ Disassembly of `JVM_NativeLoad` shows the fault is `ldr x24, [x8, #632]` with
 `x8 == 0`, which is exactly why the fault address is `0x278` (632).  The value
 comes from a global loaded at `.data.rel.ro+0x240`, so the object that should
 have been initialised before the call is null.
+
+### Overlay verified in zygote; loadLibrary-from-boot-clinit still crashes
+
+A one-shot marker in `propov.c` (`PROPOV real=1`) confirms that inside zygote
+the overlay still reaches bionic's property functions through
+`dlopen("/system/lib64/libc.so", RTLD_NOW|RTLD_NOLOAD)`, so the properties
+(`ro.zygote`, `ro.hardware.egl`, `dalvik.vm.heapsize`, ...) are served and the
+real area is readable.  The remaining crash is therefore not a property issue.
+
+The failing call is `System.loadLibrary` executed from the `<clinit>` of a boot
+classpath class that lives in an APEX jar (`framework-statsd.jar`); the same
+call from a class loaded by a `PathClassLoader` (e.g. `services.jar`,
+`am.jar`) works, and `dlopen`ing the same native library from a plain process
+works too.  So the broken path is specifically ART's boot-class-loader branch of
+`JVM_NativeLoad`, which dereferences a null global (`[NULL + 632]`, fault
+address `0x278`).
+
+Patch attempts on `libopenjdkjvm.so` (forcing the `JNI_OnLoad` branch to be
+skipped, `b 0x58c0` at `0x5710`) do not change the crash, so the null global is
+read before that branch.
