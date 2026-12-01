@@ -231,6 +231,9 @@ sleep 2
 
 log ""
 log "== second guest Activity via startActivity =="
+# The manager is on top; back to MainActivity so the intent lands as a new intent.
+adb shell input keyevent 4 2>/dev/null || true
+sleep 1
 adb shell am start -W -n "$APP/.MainActivity" -f 0x04000000 \
     --es sixiang.apk sample --es sixiang.second true 2>&1 | tee -a "$LOG"
 sleep 4
