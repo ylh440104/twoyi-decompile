@@ -24,5 +24,33 @@ def main(path):
     print("rewrote %d socket paths in %s" % (count, path))
 
 
+
+
+# Fork path fixes for an unprivileged container:
+#  0x13a488  blr  x8            -> nop    (dup3() of -1 in DetachDescriptors is not fatal)
+#  0x13bdf8  FileDescriptorInfo::GetSocketName -> mov w0,#1; ret
+#  0x13c138  FileDescriptorAllowlist::IsAllowed -> mov w0,#1; ret
+FORK_PATCHES = [
+    (0x13A488, bytes.fromhex("00013fd6"), (0xD503201F).to_bytes(4, "little")),
+    (0x13BDF8, bytes.fromhex("ff8303d1"), (0x52800020).to_bytes(4, "little")),
+    (0x13BDFC, bytes.fromhex("fd7b0aa9"), (0xD65F03C0).to_bytes(4, "little")),
+    (0x13C138, bytes.fromhex("ff8303d1"), (0x52800020).to_bytes(4, "little")),
+    (0x13C13C, bytes.fromhex("fd7b0aa9"), (0xD65F03C0).to_bytes(4, "little")),
+]
+
+
+def patch_fork_path(path):
+    data = bytearray(open(path, "rb").read())
+    changed = 0
+    for off, old, new in FORK_PATCHES:
+        if bytes(data[off:off + 4]) == old:
+            data[off:off + 4] = new
+            changed += 1
+    open(path, "wb").write(bytes(data))
+    print("patched %d fork-path sites in %s" % (changed, path))
+
+
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "/system/lib64/libandroid_runtime.so")
+    target = sys.argv[1] if len(sys.argv) > 1 else "/system/lib64/libandroid_runtime.so"
+    main(target)
+    patch_fork_path(target)
